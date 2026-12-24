@@ -1101,6 +1101,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.5.4"
+  prism_ui:
+    dependency: "direct main"
+    description:
+      path: "plugins/prism_ui"
+      relative: true
+    source: path
+    version: "0.2.0"
   process:
     dependency: transitive
     description:

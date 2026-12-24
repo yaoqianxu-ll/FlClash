@@ -1,4 +1,213 @@
-# iOS / iPad UI alignment with the macOS baseline
+# iOS UI: porting official FlClash 0.9.7's UI
+
+Scope: `lib/` UI only. `ios/NECore`, the Swift runners, `core/` (mihomo, sing-tun,
+`bride_ios.go`), `lib/core`, and the connection logic in `lib/manager` are
+untouched, and the bundle id stays `5bca989715b43f9e.1`.
+
+## 1. What official 0.9.7 turned out to be
+
+The reference tree (`/tmp/flclash-official`, `version: 0.9.7+2026110401`,
+2026-12-21) is not a newer skin over the 0.8.98 app this fork is based on. It is
+a different application:
+
+| | official 0.9.7 | this fork (0.8.98 + iOS) |
+| --- | --- | --- |
+| engine | **Concord**, Rust (`concord/` submodule), bound as `libconcord.so` from `lib/core/api/channels/ffi_channel.dart` | mihomo, Go (`core/`), bound as `libclash` |
+| UI kit | **prism_ui 0.2.0** (`plugins/prism_ui` submodule, git@github.com:chen08209/prism_ui) — liquid glass, its own `Theme`, `Scaffold`, `NavigationBar`, `TextField`, `Switch`, `ListItem`, `AppTextStyle` | **material_ui 1.14** (Flutter's Material package) + the fork's own widget kit |
+| codegen/plugins | `code_forge`, `native` (system fonts, network state, tray), `dynamic_color`, `prism_ui` | `code_forge`, `rust_api`, `tray`, `window_manager`, `wifi_ssid` |
+| iOS | **absent** — no `ios/`, no `setup.dart`; `enum SupportPlatform` has no `IOS` member | present: Swift Runner, NECore packet tunnel, widget extension, `setup.dart ios` |
+| size | `lib/` 521 files / 245,767 lines; views 146 files / 50,669 | `lib/` 342 files / 146,869 lines; views 76 files / 24,636 |
+
+The UI files are not separable from that engine. Computing the transitive import
+closure of the official UI entry points (`lib/ui/ui.dart`,
+`lib/widgets/widgets.dart`, `lib/views/views.dart`, `lib/views/theme.dart`)
+pulls in **497 of the 521 files, 240,618 lines** — i.e. `core/api`,
+`providers/actions` (29 files), `models/generated` (17), `database`, and
+`manager`. Concretely:
+
+- `views/*` read state through providers that call `CoreApi` (Concord's typed
+  DTOs, `core/api/mitm_query_dto.dart`, `core/api/mesh_dto.dart`, …). The Go
+  core in `core/` speaks a different, older RPC surface
+  (`lib/core/method.dart`/`interface.dart`), so those providers have no backend
+  here.
+- Concord has no iOS network extension in this tree; the fork's tunnel is the Go
+  `NECore` bridge. Replacing `lib/core`+`providers` to match official would
+  leave the app with no core to start and no VPN.
+
+So "copy `lib/views` over" cannot compile, and if forced to compile would break
+the iOS tunnel. That is the finding this changelog records; the work below is
+what can be ported without that breakage.
+
+## 2. What was ported (official code, taken as-is where it was self-contained)
+
+### 2.1 prism_ui — official's actual UI kit
+
+`plugins/prism_ui/` now vendors prism_ui 0.2.0 (the upstream submodule's HEAD)
+and `pubspec.yaml` depends on it. This is the design system the official UI is
+drawn with: `PrismApp`, its `Theme`/`ThemeData`, `seededColorScheme` +
+`ColorStyle`, `Scaffold`, `NavigationBar`, `Sidebar`, sheets
+(`showNestedSheet`), `ListItem`, `AppTextStyle`, `AppShape`/`AppCorner`,
+`generateGroup`, `infoSectionSpacing`, `SurfaceLevel`, the icon glyphs and the
+liquid-glass shader. `flutter analyze` on the package is clean under Flutter
+3.50.1.
+
+### 2.2 `lib/ui/` — official's UI kit layer, verbatim
+
+All 18 files copied unchanged (they only import `prism_ui` and
+`flutter/widgets`): `ui.dart`, `list_item.dart`, `scaffold/` (scaffold,
+scaffold_actions, scaffold_search, scaffold_search_motion), `icons/`
+(app_glyphs — the 1,957-line glyph set, glyph_tones, icons), `qr_code.dart`,
+`qr_matrix.dart`, `percent_ring.dart`, `profile_id.dart`,
+`setting_text_card.dart`, `null_status_illustration.dart`, `delay_color.dart`,
+`emoji.dart` (`emojiPattern`), `fonts.dart`. Only `fonts.dart` was adapted, to
+re-export the fork's existing `FontFamily` enum instead of declaring a second
+one.
+
+### 2.3 Theme layer — official's five theme files, adapted
+
+Ported from official, with the state/l10n edges re-pointed at this fork:
+
+- `lib/views/theme.dart` — the theme page (live preview, mode, pure black,
+  color style, bottom-bar style, tab animation, liquid glass, sidebar blur,
+  filled prefix icons, font family, text scale).
+- `lib/views/theme_color.dart` — color pickers, `ColorStyle` tray, custom color
+  sheet (`_HexColorField` stands in for the form kit's `HexColorField`).
+- `lib/views/theme_preview.dart` — `PreviewChoice`/`PreviewChoiceGroup`,
+  `MiniScreen`, `MiniSplitScreen`, `ThemeLivePreview` (the animated phone
+  previews).
+- `lib/views/theme_summary.dart` — the preview summary strip.
+- `lib/views/theme_text_scale.dart` — text-scale item with live Aa previews.
+- `lib/views/font_family.dart` — the font picker (see §4.1).
+
+Supporting ports:
+
+- `models/config.dart`: `ThemeProps` gains official's `colorStyle`
+  (`ColorStyle`, migrating old `schemeVariant` through
+  `@JsonKey(readValue: _readColorStyle)`), `sidebarBlur`, `filledPrefixIcons`,
+  `liquidGlass` (migrating the old bool), `fontFamily`
+  (`@JsonKey(name: 'systemFontFamily')`), and drops `schemeVariant`.
+  `AppSettingProps` gains `tabAnimation` (migrating `isAnimateToPage`) and
+  `floatingNavigationBar`.
+- `enum/enum.dart`: `TabAnimation`, `LiquidGlassMode`.
+- `common/constant.dart`: `systemTextScaleOf` (official's); `minTextScale` /
+  `maxTextScale` were already present.
+- `common/prism_color.dart`: `prismColorSchemeOf` (the kit's seeded scheme) and
+  the `ColorStyle` export.
+- `common/theme_mode_bridge.dart`: `toMaterialThemeMode` /
+  `toPrismThemeMode`, because the stored setting is still `material_ui`'s
+  `ThemeMode` (§4.2).
+- `common/l10n_labels.dart`: `ColorStyleL10n` (`label`).
+- `common/color.dart`: `ColorStyleSchemeVariant.toSchemeVariant`, the Material
+  variant each style maps to for the screens still on `material_ui`.
+- `providers/state/theme.dart`: official's cached `genPrismColorScheme`
+  (prism scheme + `toPureBlack`), and `genColorScheme` kept for the Material
+  screens with the style mapped.
+- `manager/theme_manager.dart`: official's `watchAppTheme` (font family +
+  `appFontFamilyFallback` + cached per inputs).
+- `l10n`: 21 new keys × 5 locales (`backgroundBlur`, `colorStyle`,
+  `customColor`, `docked`, `fade`, `filledIcons`, `floating`, `followSystem`,
+  `installedFonts`, `liquidGlass`, `listIcons`, `navigationBarStyle`,
+  `pureBlack`, `sidebar`, `slide`, `textScalePreview`, `ultra`, `vividStyle`,
+  `tintedStyle`, `softStyle`, and `monochromeScheme` reused), taken from
+  official's arb for en/ja/ru/zh_CN/zh_TW.
+
+### 2.4 App shell — `PrismApp`
+
+`lib/application.dart` now builds official's `PrismApp` (theme, dark theme,
+`textScale` with `minTextScale`/`maxTextScale`, `liquidGlass`, `emojiFont`
+with `emojiPattern`, prism `HomeRoute`) instead of `MaterialApp`.
+`lib/manager/app_ui_bridge.dart` (new) supplies what the fork's older screens
+still need inside it — `material_ui`'s `Theme`, `ScaffoldMessenger` and
+`MaterialUiCompatibilityBridge` for the widgets on `flutter/material` — and
+install prism's `ViewScope` so the kit's widgets know `isMobile`.
+`buildPageTransitionsTheme` moved there and is re-exported from
+`application.dart`, so the iOS transition branch (mobile → shared axis, wide →
+desktop fade) is unchanged.
+
+## 3. iOS behaviour kept
+
+- `buildPageTransitionsTheme` still maps `TargetPlatform.iOS` to the app's own
+  builders (the macOS-aligned behaviour recorded in the section below).
+- `lib/common/scroll.dart`, `lib/widgets/list.dart`, `lib/widgets/sheet.dart`,
+  `lib/widgets/side_sheet.dart`, `lib/pages/editor.dart` are untouched, so the
+  iOS scrollbar / list-item sheet / open-container / editor-shortcut branches
+  stay as they were.
+- `AppUiBridge` keeps the same viewport rule as the rest of the app
+  (`getViewMode(width) == mobile` at 600pt), so an iPad in landscape still gets
+  the desktop presentation.
+- The vendored kit is a path dependency; nothing in `ios/`, `core/`, `services/`
+  or the Go/Rust build hooks changed.
+
+## 4. Residual items (not solved in this change)
+
+### 4.1 Font picker has no native font enumeration
+
+Official lists the host's font families through `package:native`
+(`common/system_fonts.dart` → `native.systemFontFamilies`). The fork does not
+depend on that plugin and the iOS runner has no channel for it, so
+`lib/views/font_family.dart` offers the bundled families plus a fixed list of
+faces the Apple platforms ship (`_builtInFamilies`). The `_FontLabel`
+first-paint deferral from upstream is not reproduced either (it needs
+`isRouteMoving`).
+
+### 4.2 Two `ThemeMode`s, two colour schemes
+
+The settings model still stores `material_ui`'s `ThemeMode`, because
+`ThemeProps` is generated by freezed and a `part` file cannot name a second
+`ThemeMode`. `common/theme_mode_bridge.dart` converts at the boundary of the
+theme page. For the same reason there are two schemes from one seed:
+`genPrismColorScheme` (prism roles, what the kit paints with) and
+`genColorScheme` (Material roles, still used by the screens below).
+
+### 4.3 Screens that are still the 0.8.98/Material UI
+
+These are the biggest visible gap to 0.9.7. They were **not** ported, because
+each depends on official's Concord provider/model layer:
+
+`views/dashboard/**` (official: 19k lines incl. the dashboard widget registry,
+live-status decks, memory/traffic/usage cards), `views/proxies/**`,
+`views/profiles/**` (official rewrote overwrite into `profiles/custom`),
+`views/config/**`, `views/connection/**` (official moved it to
+`features/connection`), `views/logs.dart`, `views/resources.dart`,
+`views/rules/**`, `views/networking/**`, `views/hotkey.dart`,
+`views/developer.dart`, `features/overwrite/**`, `features/dns/**`,
+`widgets/**` (the fork's own kit: `list.dart`, `scaffold.dart`, `sheet.dart`,
+`card.dart`, `tab.dart`, …).
+
+Inside `PrismApp` they still render with the Material bridge, i.e. they look
+like this fork's 0.8.98 UI, not 0.9.7's.
+
+### 4.4 Screens and features official 0.9.7 has that this fork has no data for
+
+`views/usage/**` (needs Concord's usage tables), `features/mitm/**`
+(needs Concord MITM), `features/ip_quality/**`, `features/form/**`,
+`features/editor/**` (a different editor), `views/requests` (connections/DNS/MITM
+in one view), the dashboard widget registry (`dashboardWidgets` /
+`dashboardSlots` settings), Tailscale/overlay pages as official draws them.
+
+### 4.5 Navigation shell not yet prism
+
+`lib/pages/home.dart` and the sidebar/navigation rail in
+`lib/manager/app_manager.dart` are still the fork's (Material icons,
+`AppSidebarContainer`). Official's `views/navigation.dart` +
+`pages/home.dart` draw them with `prism_ui`'s `Scaffold`/`Sidebar`/
+`NavigationBar` and `AppGlyphs`; that port is what §4.3 has to come with, since
+official's shell also sizes the pages for `ViewScope`/`appBarInset`.
+
+## 5. Verification
+
+- `flutter pub get` — clean (`prism_ui 0.2.0 from path plugins/prism_ui`).
+- `dart run build_runner build` — regenerates `models/generated/*`,
+  `providers/generated/*`, `database/generated/*` with the new theme fields.
+- `flutter analyze` — **0 errors, 0 warnings**, 1 pre-existing info
+  (`lib/l10n/l10n.dart` imports `flutter/material.dart`; that is how the
+  existing l10n generator emits the file).
+- iOS build: `dart setup.dart ios --no-codesign
+  --ios-bundle-id=5bca989715b43f9e.1` → see §6.
+
+---
+
+# (previous) iOS / iPad UI alignment with the macOS baseline
 
 Scope: `lib/` UI code only (`lib/views`, `lib/widgets`, `lib/pages`, `lib/common`,
 `lib/features`, `lib/application.dart`). No change to `ios/NECore`, `core/mihomo`,

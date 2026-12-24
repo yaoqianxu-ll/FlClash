@@ -110,6 +110,10 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(true) bool collapseProxyChains,
     @Default(defaultTestUrl) String testUrl,
     @Default(true) bool isAnimateToPage,
+    @Default(TabAnimation.fade)
+    @JsonKey(readValue: _readTabAnimation)
+    TabAnimation tabAnimation,
+    @Default(true) bool floatingNavigationBar,
     @Default(true) bool isSwipeToPage,
     @Default(true) bool autoCheckUpdate,
     @Default(false) bool showLabel,
@@ -309,6 +313,38 @@ abstract class TextScale with _$TextScale {
       _$TextScaleFromJson(json);
 }
 
+/// Older configs name a Material scheme variant instead of a color style.
+Object? _readColorStyle(Map<dynamic, dynamic> json, String key) {
+  if (json.containsKey(key)) {
+    return json[key];
+  }
+  return switch (json['schemeVariant']) {
+    'monochrome' => ColorStyle.monochrome.name,
+    'tonalSpot' || 'neutral' => ColorStyle.soft.name,
+    _ => null,
+  };
+}
+
+/// Older configs say whether glass is on.
+Object? _readLiquidGlass(Map<dynamic, dynamic> json, String key) {
+  return switch (json[key]) {
+    true => LiquidGlassMode.standard.name,
+    false => LiquidGlassMode.none.name,
+    final value => value,
+  };
+}
+
+Object? _readTabAnimation(Map<dynamic, dynamic> json, String key) {
+  if (json.containsKey(key)) {
+    return json[key];
+  }
+  return switch (json['isAnimateToPage']) {
+    true => TabAnimation.slide.name,
+    false => TabAnimation.fade.name,
+    _ => null,
+  };
+}
+
 @freezed
 abstract class ThemeProps with _$ThemeProps {
   const factory ThemeProps({
@@ -317,13 +353,17 @@ abstract class ThemeProps with _$ThemeProps {
     @Default(ThemeMode.system)
     @JsonKey(unknownEnumValue: ThemeMode.system)
     ThemeMode themeMode,
-    @Default(DynamicSchemeVariant.content)
-    @JsonKey(unknownEnumValue: DynamicSchemeVariant.content)
-    DynamicSchemeVariant schemeVariant,
+    @Default(ColorStyle.vivid) @JsonKey(readValue: _readColorStyle) ColorStyle colorStyle,
     @Default(false) bool pureBlack,
     @Default(true) bool monochromeTrayIcon,
     @Default(true) bool predictiveBack,
+    @Default(false) bool sidebarBlur,
+    @Default(false) bool filledPrefixIcons,
+    @Default(LiquidGlassMode.none)
+    @JsonKey(readValue: _readLiquidGlass)
+    LiquidGlassMode liquidGlass,
     @Default(TextScale()) TextScale textScale,
+    @JsonKey(name: 'systemFontFamily') String? fontFamily,
   }) = _ThemeProps;
 
   factory ThemeProps.fromJson(Map<String, Object?> json) =>

@@ -6,6 +6,10 @@ import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+extension NumPercentText on num {
+  String get percentText => '${(this * 100).round()}%';
+}
+
 extension NumExt on num {
   String fixed({int decimals = 2}) {
     String formatted = toStringAsFixed(decimals);

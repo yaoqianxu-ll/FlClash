@@ -6,14 +6,19 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/common/profile_auto_updater.dart';
 import 'package:fl_clash/bootstrap.dart';
+export 'manager/app_ui_bridge.dart' show buildPageTransitionsTheme;
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/manager/app_ui_bridge.dart';
 import 'package:fl_clash/manager/hotkey_manager.dart';
 import 'package:fl_clash/manager/manager.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/emoji.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'pages/pages.dart';
 
@@ -52,30 +57,6 @@ Widget buildManagerStack({
   );
 }
 
-const _tooltipTheme = TooltipThemeData(
-  waitDuration: Duration(milliseconds: 500),
-);
-
-PageTransitionsTheme buildPageTransitionsTheme({
-  required bool predictiveBack,
-  required bool isMobile,
-}) {
-  final pageTransitions = isMobile
-      ? commonSharedXPageTransitions
-      : commonDesktopFadePageTransitions;
-  return PageTransitionsTheme(
-    builders: <TargetPlatform, PageTransitionsBuilder>{
-      TargetPlatform.android: predictiveBack
-          ? const PredictiveBackPageTransitionsBuilder()
-          : pageTransitions,
-      TargetPlatform.windows: pageTransitions,
-      TargetPlatform.linux: pageTransitions,
-      TargetPlatform.macOS: pageTransitions,
-      TargetPlatform.iOS: pageTransitions,
-    },
-  );
-}
-
 class Application extends ConsumerStatefulWidget {
   const Application({super.key});
 
@@ -86,10 +67,6 @@ class Application extends ConsumerStatefulWidget {
 class ApplicationState extends ConsumerState<Application> {
   late final ProfileAutoUpdater _profileAutoUpdater;
   bool _preHasVpn = false;
-
-  ColorScheme _getAppColorScheme({required Brightness brightness}) {
-    return ref.read(genColorSchemeProvider(brightness));
-  }
 
   @override
   void initState() {
@@ -131,9 +108,9 @@ class ApplicationState extends ConsumerState<Application> {
             TextSpan(
               text: url,
               style: TextStyle(
-                color: context.colorScheme.primary,
+                color: Theme.of(context).colorScheme.primary,
                 decoration: TextDecoration.underline,
-                decorationColor: context.colorScheme.primary,
+                decorationColor: Theme.of(context).colorScheme.primary,
               ),
             ),
             if (parts.length > 1) TextSpan(text: parts.last),
@@ -174,19 +151,13 @@ class ApplicationState extends ConsumerState<Application> {
           appSettingProvider.select((state) => state.locale),
         );
         final themeProps = ref.watch(themeSettingProvider);
-        final supportsPredictiveBack = system.supportsPredictiveBack(
-          ref.watch(versionProvider),
-        );
-        final pageTransitionsTheme = buildPageTransitionsTheme(
-          predictiveBack: supportsPredictiveBack && themeProps.predictiveBack,
-          isMobile: ref.watch(isMobileViewProvider),
-        );
+        final textScale = themeProps.textScale;
         return ValueListenableBuilder<bool>(
           valueListenable: globalState.isBackground,
           builder: (_, isBackground, _) {
             return TickerMode(
               enabled: !isBackground,
-              child: MaterialApp(
+              child: prism.PrismApp(
                 debugShowCheckedModeBanner: false,
                 navigatorKey: globalState.navigatorKey,
                 localizationsDelegates: const [
@@ -194,39 +165,36 @@ class ApplicationState extends ConsumerState<Application> {
                   ...GlobalMaterialLocalizations.delegates,
                 ],
                 builder: (context, child) {
-                  // ignore: deprecated_member_use
-                  return MaterialUiCompatibilityBridge(
-                    child: IconTheme(
-                      data: Theme.of(context).iconTheme,
-                      child: buildManagerStack(
-                        isDesktop: system.isDesktop,
-                        isAndroid: system.isAndroid,
-                        onConnectivityChanged: _handleConnectivityChanged,
-                        child: child!,
-                      ),
-                    ),
+                  return buildManagerStack(
+                    isDesktop: system.isDesktop,
+                    isAndroid: system.isAndroid,
+                    onConnectivityChanged: _handleConnectivityChanged,
+                    child: AppUiBridge(child: child!),
                   );
                 },
-                scrollBehavior: const BaseScrollBehavior(),
                 title: appName,
                 locale: getLocaleForString(locale),
                 supportedLocales: AppLocalizations.delegate.supportedLocales,
-                themeMode: themeProps.themeMode,
-                theme: ThemeData(
-                  useMaterial3: true,
-                  pageTransitionsTheme: pageTransitionsTheme,
-                  colorScheme: _getAppColorScheme(brightness: Brightness.light),
-                  tooltipTheme: _tooltipTheme,
-                ).withAppShapes,
-                darkTheme: ThemeData(
-                  useMaterial3: true,
-                  pageTransitionsTheme: pageTransitionsTheme,
-                  colorScheme: _getAppColorScheme(
-                    brightness: Brightness.dark,
-                  ).toPureBlack(themeProps.pureBlack),
-                  tooltipTheme: _tooltipTheme,
-                ).withAppShapes,
-                onGenerateRoute: (settings) => CommonRoute<void>(
+                themeMode: switch (themeProps.themeMode) {
+                  ThemeMode.system => prism.ThemeMode.system,
+                  ThemeMode.light => prism.ThemeMode.light,
+                  ThemeMode.dark => prism.ThemeMode.dark,
+                },
+                theme: watchAppTheme(ref, Brightness.light),
+                darkTheme: watchAppTheme(ref, Brightness.dark),
+                textScale: textScale.enable ? textScale.scale : null,
+                minTextScale: minTextScale,
+                maxTextScale: maxTextScale,
+                liquidGlass: switch (themeProps.liquidGlass) {
+                  LiquidGlassMode.none => null,
+                  LiquidGlassMode.ultra => prism.LiquidGlassQuality.ultra,
+                  LiquidGlassMode.standard => prism.LiquidGlassQuality.standard,
+                },
+                emojiFont: (
+                  family: FontFamily.twEmoji.value,
+                  pattern: emojiPattern,
+                ),
+                onGenerateRoute: (settings) => prism.HomeRoute<void>(
                   settings: settings,
                   builder: (_) => child!,
                 ),

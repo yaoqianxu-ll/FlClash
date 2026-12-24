@@ -609,12 +609,17 @@ abstract class _$DynamicColor extends $Notifier<DynamicColorSeeds> {
   }
 }
 
+/// The Material scheme the screens that still build on `material_ui` draw with.
+
 @ProviderFor(genColorScheme)
 final genColorSchemeProvider = GenColorSchemeFamily._();
+
+/// The Material scheme the screens that still build on `material_ui` draw with.
 
 final class GenColorSchemeProvider
     extends $FunctionalProvider<ColorScheme, ColorScheme, ColorScheme>
     with $Provider<ColorScheme> {
+  /// The Material scheme the screens that still build on `material_ui` draw with.
   GenColorSchemeProvider._({
     required GenColorSchemeFamily super.from,
     required (Brightness, {Color? color, bool ignoreConfig}) super.argument,
@@ -672,7 +677,9 @@ final class GenColorSchemeProvider
   }
 }
 
-String _$genColorSchemeHash() => r'2b413948f7d0fbcd3b1263a0053c3d35cbbd4db5';
+String _$genColorSchemeHash() => r'38a27a0ac279dbd36287e16b9171bdb4866a5a2e';
+
+/// The Material scheme the screens that still build on `material_ui` draw with.
 
 final class GenColorSchemeFamily extends $Family
     with
@@ -689,6 +696,8 @@ final class GenColorSchemeFamily extends $Family
         isAutoDispose: true,
       );
 
+  /// The Material scheme the screens that still build on `material_ui` draw with.
+
   GenColorSchemeProvider call(
     Brightness brightness, {
     Color? color,
@@ -700,6 +709,128 @@ final class GenColorSchemeFamily extends $Family
 
   @override
   String toString() => r'genColorSchemeProvider';
+}
+
+/// The scheme the prism_ui kit paints with: the same seed and style as
+/// [genColorScheme], in the kit's own roles.
+
+@ProviderFor(genPrismColorScheme)
+final genPrismColorSchemeProvider = GenPrismColorSchemeFamily._();
+
+/// The scheme the prism_ui kit paints with: the same seed and style as
+/// [genColorScheme], in the kit's own roles.
+
+final class GenPrismColorSchemeProvider
+    extends
+        $FunctionalProvider<
+          PrismColorScheme,
+          PrismColorScheme,
+          PrismColorScheme
+        >
+    with $Provider<PrismColorScheme> {
+  /// The scheme the prism_ui kit paints with: the same seed and style as
+  /// [genColorScheme], in the kit's own roles.
+  GenPrismColorSchemeProvider._({
+    required GenPrismColorSchemeFamily super.from,
+    required (Brightness, {Color? color, bool ignoreConfig, bool? pureBlack})
+    super.argument,
+  }) : super(
+         retry: null,
+         name: r'genPrismColorSchemeProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$genPrismColorSchemeHash();
+
+  @override
+  String toString() {
+    return r'genPrismColorSchemeProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<PrismColorScheme> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  PrismColorScheme create(Ref ref) {
+    final argument =
+        this.argument
+            as (Brightness, {Color? color, bool ignoreConfig, bool? pureBlack});
+    return genPrismColorScheme(
+      ref,
+      argument.$1,
+      color: argument.color,
+      ignoreConfig: argument.ignoreConfig,
+      pureBlack: argument.pureBlack,
+    );
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PrismColorScheme value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PrismColorScheme>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is GenPrismColorSchemeProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$genPrismColorSchemeHash() =>
+    r'3351f69156903f7813fb10a266f5b699f4733fb5';
+
+/// The scheme the prism_ui kit paints with: the same seed and style as
+/// [genColorScheme], in the kit's own roles.
+
+final class GenPrismColorSchemeFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          PrismColorScheme,
+          (Brightness, {Color? color, bool ignoreConfig, bool? pureBlack})
+        > {
+  GenPrismColorSchemeFamily._()
+    : super(
+        retry: null,
+        name: r'genPrismColorSchemeProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The scheme the prism_ui kit paints with: the same seed and style as
+  /// [genColorScheme], in the kit's own roles.
+
+  GenPrismColorSchemeProvider call(
+    Brightness brightness, {
+    Color? color,
+    bool ignoreConfig = false,
+    bool? pureBlack,
+  }) => GenPrismColorSchemeProvider._(
+    argument: (
+      brightness,
+      color: color,
+      ignoreConfig: ignoreConfig,
+      pureBlack: pureBlack,
+    ),
+    from: this,
+  );
+
+  @override
+  String toString() => r'genPrismColorSchemeProvider';
 }
 
 @ProviderFor(currentBrightness)

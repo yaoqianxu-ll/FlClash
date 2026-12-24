@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' show ColorStyle;
 
 extension ColorExtension on Color {
   Color get opacity80 {
@@ -117,4 +118,14 @@ Color? getDelayColor(int? delay) {
   if (delay < 0) return Colors.red;
   if (delay < 600) return Colors.green;
   return const Color(0xFFC57F0A);
+}
+
+extension ColorStyleSchemeVariant on ColorStyle {
+  /// The Material scheme variant that draws closest to this style, for the
+  /// screens still built on `material_ui`.
+  DynamicSchemeVariant get toSchemeVariant => switch (this) {
+    ColorStyle.vivid || ColorStyle.tinted => DynamicSchemeVariant.content,
+    ColorStyle.soft => DynamicSchemeVariant.tonalSpot,
+    ColorStyle.monochrome => DynamicSchemeVariant.monochrome,
+  };
 }

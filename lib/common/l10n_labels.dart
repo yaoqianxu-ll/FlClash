@@ -1,5 +1,6 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' show ColorStyle;
 
 import 'app_localizations.dart';
 
@@ -150,6 +151,18 @@ extension LocaleL10n on Locale {
       'zh_CN' => appLocalizations.zhCN,
       'zh_TW' => appLocalizations.zhTW,
       final code => code,
+    };
+  }
+}
+
+extension ColorStyleL10n on ColorStyle {
+  String get label {
+    final appLocalizations = currentAppLocalizations;
+    return switch (this) {
+      ColorStyle.vivid => appLocalizations.vividStyle,
+      ColorStyle.tinted => appLocalizations.tintedStyle,
+      ColorStyle.soft => appLocalizations.softStyle,
+      ColorStyle.monochrome => appLocalizations.monochromeScheme,
     };
   }
 }

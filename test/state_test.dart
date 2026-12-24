@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/color.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,7 +31,10 @@ void main() {
           accentColor: const Color(defaultPrimaryColor),
         );
 
-    final variant = container.read(themeSettingProvider).schemeVariant;
+    final variant = container
+        .read(themeSettingProvider)
+        .colorStyle
+        .toSchemeVariant;
 
     expect(
       container.read(genColorSchemeProvider(Brightness.light)),
@@ -65,7 +69,8 @@ void main() {
         brightness: Brightness.light,
         dynamicSchemeVariant: container
             .read(themeSettingProvider)
-            .schemeVariant,
+            .colorStyle
+            .toSchemeVariant,
       ),
     );
   });

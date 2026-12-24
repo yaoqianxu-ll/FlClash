@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 // ignore_for_file: constant_identifier_names
 
 import 'dart:math';
@@ -148,3 +150,9 @@ const main = (config) => {
 
 const backupDatabaseName = 'database.sqlite';
 const configJsonName = 'config.json';
+
+/// The scale the system asks for, before the app's own.
+double systemTextScaleOf(BuildContext context) {
+  MediaQuery.textScalerOf(context);
+  return WidgetsBinding.instance.platformDispatcher.textScaleFactor;
+}

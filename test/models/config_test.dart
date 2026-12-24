@@ -670,11 +670,11 @@ void main() {
     test('theme enums fall back field by field', () {
       final props = ThemeProps.fromJson({
         'themeMode': 'future',
-        'schemeVariant': 'future',
+        'colorStyle': 'future',
       });
 
       expect(props.themeMode, ThemeMode.system);
-      expect(props.schemeVariant, DynamicSchemeVariant.content);
+      expect(props.colorStyle.name, 'vivid');
     });
 
     test('Clash patch enums fall back field by field', () {

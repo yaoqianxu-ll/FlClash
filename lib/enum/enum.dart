@@ -659,3 +659,7 @@ enum ItemPosition {
 }
 
 enum ApkInstallStatus { started, permissionDenied, failed }
+
+enum TabAnimation { slide, fade }
+
+enum LiquidGlassMode { none, standard, ultra }

@@ -8149,6 +8149,168 @@ class AppLocalizations {
       args: [],
     );
   }
+  String get backgroundBlur {
+    return Intl.message(
+      'Background blur',
+      name: 'backgroundBlur',
+      desc: '',
+      args: [],
+    );
+  }
+  String get colorStyle {
+    return Intl.message(
+      'Color style',
+      name: 'colorStyle',
+      desc: '',
+      args: [],
+    );
+  }
+  String get customColor {
+    return Intl.message(
+      'Custom color',
+      name: 'customColor',
+      desc: '',
+      args: [],
+    );
+  }
+  String get docked {
+    return Intl.message(
+      'Docked',
+      name: 'docked',
+      desc: '',
+      args: [],
+    );
+  }
+  String get fade {
+    return Intl.message(
+      'Fade',
+      name: 'fade',
+      desc: '',
+      args: [],
+    );
+  }
+  String get filledIcons {
+    return Intl.message(
+      'Filled icons',
+      name: 'filledIcons',
+      desc: '',
+      args: [],
+    );
+  }
+  String get floating {
+    return Intl.message(
+      'Floating',
+      name: 'floating',
+      desc: '',
+      args: [],
+    );
+  }
+  String get followSystem {
+    return Intl.message(
+      'Follow system',
+      name: 'followSystem',
+      desc: '',
+      args: [],
+    );
+  }
+  String get installedFonts {
+    return Intl.message(
+      'Installed fonts',
+      name: 'installedFonts',
+      desc: '',
+      args: [],
+    );
+  }
+  String get liquidGlass {
+    return Intl.message(
+      'Liquid Glass',
+      name: 'liquidGlass',
+      desc: '',
+      args: [],
+    );
+  }
+  String get listIcons {
+    return Intl.message(
+      'List icons',
+      name: 'listIcons',
+      desc: '',
+      args: [],
+    );
+  }
+  String get navigationBarStyle {
+    return Intl.message(
+      'Bottom bar',
+      name: 'navigationBarStyle',
+      desc: '',
+      args: [],
+    );
+  }
+  String get pureBlack {
+    return Intl.message(
+      'Pure black',
+      name: 'pureBlack',
+      desc: '',
+      args: [],
+    );
+  }
+  String get sidebar {
+    return Intl.message(
+      'Sidebar',
+      name: 'sidebar',
+      desc: '',
+      args: [],
+    );
+  }
+  String get slide {
+    return Intl.message(
+      'Slide',
+      name: 'slide',
+      desc: '',
+      args: [],
+    );
+  }
+  String get textScalePreview {
+    return Intl.message(
+      'Text in the app will look like this',
+      name: 'textScalePreview',
+      desc: '',
+      args: [],
+    );
+  }
+  String get ultra {
+    return Intl.message(
+      'Ultra',
+      name: 'ultra',
+      desc: '',
+      args: [],
+    );
+  }
+
+  String get vividStyle {
+    return Intl.message(
+      'Vivid',
+      name: 'vividStyle',
+      desc: '',
+      args: [],
+    );
+  }
+  String get tintedStyle {
+    return Intl.message(
+      'Tinted',
+      name: 'tintedStyle',
+      desc: '',
+      args: [],
+    );
+  }
+  String get softStyle {
+    return Intl.message(
+      'Soft',
+      name: 'softStyle',
+      desc: '',
+      args: [],
+    );
+  }
+
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {
