@@ -327,27 +327,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('save-icon')), findsOneWidget);
 
-    final grid = tester.state<SuperGridState>(find.byType(SuperGrid));
-    final card = tester.widget<CardPressOverride>(
-      find
-          .descendant(
-            of: find.byType(SuperGrid),
-            matching: find.byType(CardPressOverride),
-          )
-          .first,
-    );
-    card.focusNode!.requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(grid.isHolding, isTrue);
-
     isActive.value = false;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byKey(const ValueKey('edit-icon')), findsOneWidget);
   });
+
 
   testWidgets('inactive page scope exits access search layer', (tester) async {
     final container = ProviderContainer();
@@ -413,74 +399,13 @@ void main() {
     expect(find.byKey(const ValueKey('edit-icon')), findsOneWidget);
   });
 
-  testWidgets('system back preserves a pending dashboard deletion', (
+  testWidgets('system back leaves dashboard edit before the page', (
     tester,
   ) async {
     final container = ProviderContainer(
       overrides: [
         dashboardStateProvider.overrideWithValue(
-          const DashboardState(
-            dashboardWidgets: [
-              DashboardWidget.networkSpeed,
-              DashboardWidget.outboundModeV2,
-            ],
-          ),
-        ),
-      ],
-    );
-    addTearDown(container.dispose);
-    final appSettingSubscription = container.listen(
-      appSettingProvider,
-      (_, _) {},
-      fireImmediately: true,
-    );
-    addTearDown(appSettingSubscription.close);
-    globalState.container = container;
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const _DashboardTestApp(),
-      ),
-    );
-    await tester.pump();
-
-    await tester.tap(find.byKey(const ValueKey('edit-icon')));
-    await tester.pump(const Duration(milliseconds: 500));
-
-    final deleteButton = find.ancestor(
-      of: find.byIcon(Symbols.close).first,
-      matching: find.byType(IconButton),
-    );
-    tester.widget<IconButton>(deleteButton).onPressed!();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 301));
-    await tester.pump();
-    expect(
-      tester.state<SuperGridState>(find.byType(SuperGrid)).snapshotChildren,
-      [DashboardWidget.outboundModeV2.widget],
-    );
-    await tester.binding.handlePopRoute();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.byKey(const ValueKey('edit-icon')), findsOneWidget);
-    expect(container.read(appSettingProvider).dashboardWidgets, [
-      DashboardWidget.outboundModeV2,
-    ]);
-  });
-
-  testWidgets('escape in edit mode leaves edit before the page', (
-    tester,
-  ) async {
-    final container = ProviderContainer(
-      overrides: [
-        dashboardStateProvider.overrideWithValue(
-          const DashboardState(
-            dashboardWidgets: [
-              DashboardWidget.networkSpeed,
-              DashboardWidget.outboundModeV2,
-            ],
-          ),
+          const DashboardState(dashboardWidgets: []),
         ),
       ],
     );
@@ -499,36 +424,35 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('save-icon')), findsOneWidget);
 
-    final grid = tester.state<SuperGridState>(find.byType(SuperGrid));
-    final card = tester.widget<CardPressOverride>(
-      find
-          .descendant(
-            of: find.byType(SuperGrid),
-            matching: find.byType(CardPressOverride),
-          )
-          .first,
-    );
-    card.focusNode!.requestFocus();
-    await tester.pump();
-    for (final key in [
-      LogicalKeyboardKey.escape,
-      LogicalKeyboardKey.goBack,
-      LogicalKeyboardKey.gameButtonB,
-    ]) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(grid.isHolding, isTrue);
-      await tester.sendKeyEvent(key, physicalKey: PhysicalKeyboardKey.escape);
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(grid.isHolding, isFalse);
-      expect(find.byKey(const ValueKey('save-icon')), findsOneWidget);
-    }
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(grid.isHolding, isTrue);
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(grid.isHolding, isFalse);
+
+    expect(find.byKey(const ValueKey('edit-icon')), findsOneWidget);
+    expect(find.byType(DashboardView), findsOneWidget);
+  });
+
+
+  testWidgets('escape in edit mode leaves edit', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        dashboardStateProvider.overrideWithValue(
+          const DashboardState(dashboardWidgets: []),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const _DashboardTestApp(),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('edit-icon')));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('save-icon')), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -536,6 +460,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('edit-icon')), findsOneWidget);
   });
+
 
   testWidgets('a back layer stays armed when its callback retains it', (
     tester,

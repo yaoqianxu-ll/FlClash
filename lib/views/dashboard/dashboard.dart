@@ -1,35 +1,32 @@
-import 'package:defer_pointer/defer_pointer.dart';
+import 'dart:math' as math;
+
 import 'package:fl_clash/common/common.dart'
     hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/scaffold/scaffold.dart';
-import 'package:fl_clash/widgets/widgets.dart' hide showSheet;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:fl_clash/widgets/inherited.dart' show PageActivityScope;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart'
-    hide
-        ThemeMode,
-        ActivateBox,
-        BackLayerScope,
-        BottomInsetScope,
-        AdaptiveSizeExt,
-        commonDuration;
+import 'package:prism_ui/prism_ui.dart' hide commonDuration, PageActivityScope;
+import 'package:prism_ui/prism_ui.dart' as prism show PageActivityScope;
 
-import 'widget_registry.dart';
-import 'widgets/core_status_button.dart';
-import 'widgets/start_button.dart';
+import 'official/connection_stats_card.dart';
+import 'official/intranet_ip_card.dart';
+import 'official/layout.dart';
+import 'official/memory_info_card.dart';
+import 'official/network_takeover.dart';
+import 'official/outbound_mode_bar.dart';
+import 'official/profiles_card.dart';
+import 'official/proxy_groups_card.dart';
+import 'official/service_status_card.dart';
+import 'official/speed_cards.dart';
+import 'official/status_card.dart';
+import 'official/style.dart';
 
-typedef _IsEditWidgetBuilder = Widget Function(bool isEdit, bool canAdd);
-
-const _compactCrossAxisCount = 8;
-const _mediumCrossAxisCount = 12;
-const _maxCrossAxisCount = 16;
-const _mediumGridBreakpoint = 480.0;
-const _maxGridBreakpoint = 840.0;
-const _maxGridWidth = 280.0 * _maxCrossAxisCount / 4;
-const _startButtonRoom = 76.0;
+const _maxColumnWidth = 440.0;
+const _maxColumns = 4;
+const _gap = 14.0;
 
 class DashboardView extends ConsumerStatefulWidget {
   const DashboardView({super.key});
@@ -39,252 +36,67 @@ class DashboardView extends ConsumerStatefulWidget {
 }
 
 class _DashboardViewState extends ConsumerState<DashboardView> {
-  final key = GlobalKey<SuperGridState>();
-  final _isEditNotifier = ValueNotifier<bool>(false);
-  final _addedWidgetsNotifier = ValueNotifier<List<GridItem>>([]);
-  late final Listenable _state = Listenable.merge([
-    _isEditNotifier,
-    _addedWidgetsNotifier,
-  ]);
+  var _isEdit = false;
 
-  @override
-  void initState() {
-    super.initState();
-    ref.listenManual(
-      dashboardStateProvider.select((state) => state.dashboardWidgets),
-      (_, dashboardWidgets) => _syncAddedWidgets(dashboardWidgets),
-      fireImmediately: true,
-    );
+  void _enterEdit() {
+    if (_isEdit) {
+      return;
+    }
+    setState(() => _isEdit = true);
   }
 
-  void _syncAddedWidgets(List<DashboardWidget> dashboardWidgets) {
-    bool onThisPlatform(DashboardWidget item) =>
-        item.platforms.contains(SupportPlatform.currentPlatform);
-    final shown = dashboardWidgets
-        .where(onThisPlatform)
-        .map((item) => item.widget)
-        .toSet();
-    _addedWidgetsNotifier.value = DashboardWidget.values
-        .where((item) => onThisPlatform(item) && !shown.contains(item.widget))
-        .map((item) => item.widget)
-        .toList();
+  void _exitEdit() {
+    if (!_isEdit) {
+      return;
+    }
+    setState(() => _isEdit = false);
   }
 
-  @override
-  void dispose() {
-    _isEditNotifier.dispose();
-    _addedWidgetsNotifier.dispose();
-    super.dispose();
-  }
-
-  Widget _buildIsEdit(_IsEditWidgetBuilder builder) {
-    return ListenableBuilder(
-      listenable: _state,
-      builder: (_, _) => builder(
-        _isEditNotifier.value,
-        _addedWidgetsNotifier.value.isNotEmpty,
-      ),
-    );
-  }
-
-  List<Widget> _buildActions(bool isEdit, bool canAdd) {
+  List<Widget> _buildActions() {
     final appLocalizations = currentAppLocalizations;
     return [
-      if (isEdit && canAdd)
-        IconButton(
-          tooltip: appLocalizations.addWidget,
-          onPressed: _showAddWidgetsModal,
-          icon: const GlyphIcon(AppGlyphs.addCircle),
-        ),
-      FadeRotationScaleBox(
-        child: isEdit
-            ? IconButton(
-                key: const ValueKey('save-icon'),
-                tooltip: appLocalizations.save,
-                onPressed: _handleSaveAndExit,
-                icon: const GlyphIcon(AppGlyphs.check),
-              )
-            : IconButton(
-                key: const ValueKey('edit-icon'),
-                tooltip: appLocalizations.edit,
-                onPressed: _handleEnterEdit,
-                icon: const GlyphIcon(AppGlyphs.edit),
-              ),
+      IconButton(
+        key: ValueKey(_isEdit ? 'save-icon' : 'edit-icon'),
+        tooltip: _isEdit ? appLocalizations.save : appLocalizations.edit,
+        onPressed: _isEdit ? _exitEdit : _enterEdit,
+        icon: GlyphIcon(_isEdit ? AppGlyphs.check : AppGlyphs.edit),
       ),
     ];
-  }
-
-  void _showAddWidgetsModal() {
-    showSheet<void>(
-      context: context,
-      builder: (_) {
-        return ValueListenableBuilder(
-          valueListenable: _addedWidgetsNotifier,
-          builder: (_, value, _) {
-            return _AddDashboardWidgetModal(
-              items: value,
-              onAdd: (gridItem) {
-                key.currentState?.handleAdd(gridItem);
-              },
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _handleEnterEdit() {
-    if (_isEditNotifier.value) {
-      return;
-    }
-    _isEditNotifier.value = true;
-  }
-
-  bool _handleBack() {
-    if (key.currentState?.cancelHeldMove() == true) {
-      return true;
-    }
-    _handleExitEdit();
-    return false;
-  }
-
-  void _handleExitEdit() {
-    if (!_isEditNotifier.value) {
-      return;
-    }
-    final dashboardWidgets = _getDashboardWidgets(key.currentState);
-    if (dashboardWidgets != null) {
-      _saveDashboardWidgets(dashboardWidgets);
-    }
-    _isEditNotifier.value = false;
-  }
-
-  Future<void> _handleSaveAndExit() async {
-    if (!_isEditNotifier.value) {
-      return;
-    }
-    await _handleSave();
-    if (mounted) {
-      _isEditNotifier.value = false;
-    }
-  }
-
-  Future<void> _handleSave() async {
-    final currentState = key.currentState;
-    if (currentState == null) {
-      return;
-    }
-    if (!mounted || currentState.snapshotChildren.isEmpty) {
-      return;
-    }
-    final transformCompleted = await currentState.isTransformCompleter;
-    if (!transformCompleted ||
-        !mounted ||
-        !currentState.mounted ||
-        !identical(key.currentState, currentState)) {
-      return;
-    }
-    final dashboardWidgets = _getDashboardWidgets(currentState);
-    if (dashboardWidgets == null) {
-      return;
-    }
-    _saveDashboardWidgets(dashboardWidgets);
-  }
-
-  List<DashboardWidget>? _getDashboardWidgets(SuperGridState? currentState) {
-    if (currentState == null) {
-      return null;
-    }
-    final children = currentState.snapshotChildren;
-    if (children.isEmpty) {
-      return null;
-    }
-    return children.map(dashboardWidgetOf).toList();
-  }
-
-  void _saveDashboardWidgets(List<DashboardWidget> dashboardWidgets) {
-    ref
-        .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(dashboardWidgets: dashboardWidgets));
-  }
-
-  Widget _buildGrid(bool isEdit, List<GridItem> children) {
-    final spacing = 14.mAp;
-    return Builder(
-      builder: (context) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          context.contentTopPadding,
-          16,
-          16 + context.bottomInset + _startButtonRoom,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _maxGridWidth),
-            child: LayoutBuilder(
-              builder: (_, constraints) {
-                final columns = switch (constraints.maxWidth) {
-                  < _mediumGridBreakpoint => _compactCrossAxisCount,
-                  <= _maxGridBreakpoint => _mediumCrossAxisCount,
-                  _ => _maxCrossAxisCount,
-                };
-                return isEdit
-                    ? BackLayerScope(
-                        onBack: _handleBack,
-                        onDeactivate: _handleExitEdit,
-                        child: SuperGrid(
-                          key: key,
-                          crossAxisCount: columns,
-                          crossAxisSpacing: spacing,
-                          mainAxisSpacing: spacing,
-                          children: children,
-                          onUpdate: () {
-                            _handleSave();
-                          },
-                        ),
-                      )
-                    : Grid(
-                        crossAxisCount: columns,
-                        crossAxisSpacing: spacing,
-                        mainAxisSpacing: spacing,
-                        children: children,
-                      );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final dashboardState = ref.watch(dashboardStateProvider);
-    final children = [
-      ...dashboardState.dashboardWidgets
-          .where(
-            (item) => item.platforms.contains(SupportPlatform.currentPlatform),
-          )
-          .map((item) => item.widget),
-    ];
+    final page = Scaffold(
+      backgroundColor: DashboardColors.of(context).page,
+      title: currentAppLocalizations.dashboard,
+      actions: _buildActions(),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = math.max(
+            1.0,
+            MediaQuery.textScalerOf(context).scale(1),
+          );
+          return DashboardDensityScope(
+            density: DashboardDensity.of(constraints.biggest / scale),
+            scale: scale,
+            child: _DashboardGrid(viewport: constraints.biggest),
+          );
+        },
+      ),
+    );
+    if (!_isEdit) {
+      return PrismPageScope(child: page);
+    }
     return PrismPageScope(
-      child: _buildIsEdit(
-        (isEdit, canAdd) => Scaffold(
-          backgroundColor: SurfaceLevel.page.colorOf(context.colorScheme),
-          title: currentAppLocalizations.dashboard,
-          statusActions: [if (!isEdit) const CoreStatusButton()],
-          actions: _buildActions(isEdit, canAdd),
-          body: Stack(
-            children: [
-              Positioned.fill(child: _buildGrid(isEdit, children)),
-              PositionedDirectional(
-                start: 0,
-                end: 0,
-                bottom: 16 + context.bottomInset,
-                child: const Center(child: StartButton()),
-              ),
-            ],
+      child: prism.PageActivityScope(
+        isActive: PageActivityScope.isActiveOf(context),
+        child: BackLayerScope(
+          onBack: _exitEdit,
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _exitEdit,
+            },
+            child: Focus(autofocus: true, child: page),
           ),
         ),
       ),
@@ -292,106 +104,129 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   }
 }
 
-class _AddDashboardWidgetModal extends StatelessWidget {
-  final List<GridItem> items;
-  final Function(GridItem item) onAdd;
+/// The dashboard's grid: four columns while the window holds them, folding
+/// into two or one under that, on the row heights the design gives them.
+class _DashboardGrid extends StatelessWidget {
+  const _DashboardGrid({required this.viewport});
 
-  const _AddDashboardWidgetModal({required this.items, required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return DeferredPointerHandler(
-      child: PrismPageScope(
-        child: Scaffold(
-          backgroundColor: SurfaceLevel.page.colorOf(context.colorScheme),
-          title: currentAppLocalizations.add,
-          body: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              context.contentTopPadding,
-              16,
-              16 + context.bottomInset,
-            ),
-            child: Grid(
-              crossAxisCount: 8,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              children: items
-                  .map(
-                    (item) => item.wrap(
-                      builder: (child) {
-                        return _AddedContainer(
-                          onAdd: () {
-                            onAdd(item);
-                          },
-                          child: child,
-                        );
-                      },
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddedContainer extends StatefulWidget {
-  final Widget child;
-  final VoidCallback onAdd;
-
-  const _AddedContainer({required this.child, required this.onAdd});
-
-  @override
-  State<_AddedContainer> createState() => _AddedContainerState();
-}
-
-class _AddedContainerState extends State<_AddedContainer> {
-  bool _adding = false;
-
-  @override
-  void didUpdateWidget(_AddedContainer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.child != widget.child) {
-      _adding = false;
-    }
-  }
-
-  void _handleAdd() {
-    if (_adding) {
-      return;
-    }
-    _adding = true;
-    widget.onAdd();
-  }
+  final Size viewport;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        CardPressOverride(
-          onPressed: _handleAdd,
-          child: ActivateBox(child: widget.child),
-        ),
-        Positioned(
-          top: -8,
-          right: -8,
-          child: DeferPointer(
-            child: ExcludeFocus(
-              child: IconButton.filled(
-                tooltip: currentAppLocalizations.add,
-                onPressed: _handleAdd,
-                iconSize: 16,
-                padding: const EdgeInsets.all(4),
-                icon: const GlyphIcon(AppGlyphs.add),
+    final density = DashboardDensityScope.of(context);
+    final scale = DashboardDensityScope.scaleOf(context);
+    final heights = DashboardRowHeights(density, scale);
+    final columns = density == DashboardDensity.mobile
+        ? 1
+        : dashboardColumnsOf(viewport.width);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final top = context.contentTopPadding;
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsetsDirectional.fromSTEB(16, top, 24, 24 + bottom),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final column = columns == _maxColumns
+              ? math.min(
+                  (width - _gap * (columns - 1)) / columns,
+                  _maxColumnWidth * scale,
+                )
+              : (width - _gap * (columns - 1)) / columns;
+          double span(int count) => column * count + _gap * (count - 1);
+          Widget card(int count, Widget child) => SizedBox(
+            width: span(count),
+            child: RepaintBoundary(child: child),
+          );
+          Widget row(double height, List<Widget> children) => SizedBox(
+            height: height,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: _gap,
+              children: children,
+            ),
+          );
+          final above =
+              top +
+              24 +
+              bottom +
+              heights.top +
+              heights.control +
+              heights.middle +
+              _gap * 3;
+          final summary = columns == _maxColumns
+              ? math.max(heights.summary, viewport.height - above)
+              : heights.summary;
+          final rows = <Widget>[];
+          void addRow(double height, List<Widget> cards) =>
+              rows.add(row(height, [for (final child in cards) child]));
+          // A card that fills the row takes it whole; otherwise `columns`
+          // cards share it.
+          void addFilled(double height, List<Widget> cards) {
+            for (var index = 0; index < cards.length; index += columns) {
+              addRow(height, [
+                for (final child in cards.sublist(
+                  index,
+                  math.min(index + columns, cards.length),
+                ))
+                  card(1, child),
+              ]);
+            }
+          }
+
+          if (columns == _maxColumns) {
+            addRow(heights.top, [
+              card(2, const StatusCard()),
+              card(1, const SpeedCard(direction: TrafficDirection.upload)),
+              card(1, const SpeedCard(direction: TrafficDirection.download)),
+            ]);
+            addRow(heights.control, [
+              card(2, const OutboundModeBar()),
+              card(1, const NetworkTakeoverTile(TakeoverSwitch.systemProxy)),
+              card(1, const NetworkTakeoverTile(TakeoverSwitch.tun)),
+            ]);
+            addRow(heights.middle, [
+              card(1, const IntranetIpCard()),
+              card(1, const ProfilesCard()),
+              card(1, const ServiceStatusCard()),
+              card(1, const MemoryInfoCard()),
+            ]);
+            addRow(summary, [
+              card(2, const ConnectionStatsCard()),
+              card(2, const ProxyGroupsCard()),
+            ]);
+          } else {
+            addRow(heights.top, [card(columns, const StatusCard())]);
+            addFilled(heights.top, const [
+              SpeedCard(direction: TrafficDirection.upload),
+              SpeedCard(direction: TrafficDirection.download),
+            ]);
+            addRow(heights.control, [card(columns, const OutboundModeBar())]);
+            addFilled(heights.control, const [
+              NetworkTakeoverTile(TakeoverSwitch.systemProxy),
+              NetworkTakeoverTile(TakeoverSwitch.tun),
+            ]);
+            addFilled(heights.middle, const [
+              IntranetIpCard(),
+              ProfilesCard(),
+              ServiceStatusCard(),
+              MemoryInfoCard(),
+            ]);
+            addRow(summary, [card(columns, const ConnectionStatsCard())]);
+            addRow(summary, [card(columns, const ProxyGroupsCard())]);
+          }
+          return Center(
+            child: SizedBox(
+              width: span(columns),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: _gap,
+                children: rows,
               ),
             ),
-          ),
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
 }

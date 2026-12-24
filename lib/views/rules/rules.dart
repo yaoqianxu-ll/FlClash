@@ -20,7 +20,6 @@ import 'package:fl_clash/views/config/rules.dart';
 import 'package:fl_clash/views/networking/prism_record.dart';
 import 'package:fl_clash/views/profiles/overwrite/overwrite.dart';
 import 'package:fl_clash/widgets/active_polling.dart';
-import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/loading.dart';
 import 'package:fl_clash/widgets/scroll.dart';
 import 'package:fl_clash/widgets/sheet.dart';

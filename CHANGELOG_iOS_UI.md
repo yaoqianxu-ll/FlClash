@@ -84,6 +84,51 @@ restored in the code:
   (theme page assertions).
 - iOS build: see §6.
 
+### 0.3 Official dashboard replica (second pass on the dashboard)
+
+The dashboard was redrawn again to match official 0.9.7's dashboard screen
+(screenshot: status card with IP / 上传·下载 / 出站 pill bar / 系统代理·虚拟网卡 toggles /
+内网 IP / 配置 / 服务状态 / 内存信息 / 实时连接·最近请求·DNS 查询 table / 策略组).
+
+New folder `lib/views/dashboard/official/`:
+
+- `style.dart`, `layout.dart` — official's dashboard style/layout files
+  (`DashboardColors`, `DashboardCorner`, `LargeCardInsets`, `DashboardText`,
+  `DashboardDensity`, `DashboardRowHeights`, `dashboardColumnsOf`), adapted only
+  in imports (the fork's common `BuildContextExtension`/`AppCorner` hidden;
+  `num.compact` added to `lib/common/num.dart`).
+- `card_shell.dart` — `DashboardCard` surface (radius 32 desktop / 34 mobile,
+  `DashboardColors.card` fill).
+- `status_card.dart` (`StatusCard`), `speed_cards.dart` (`SpeedCard`,
+  `TrafficDirection`), `outbound_mode_bar.dart` (`OutboundModeBar`),
+  `network_takeover.dart` (`NetworkTakeoverTile` for system proxy / tun).
+- `intranet_ip_card.dart`, `profiles_card.dart`, `service_status_card.dart`,
+  `memory_info_card.dart`, `connection_stats_card.dart`,
+  `proxy_groups_card.dart` (+ helpers `middle_parts.dart`).
+- `dashboard.dart` rewritten: 4-column grid at ≥860 logical px (2 below, 1 on
+  phones), rows = top (208) / control (64) / middle (176) / summary (120, grows
+  to fill a tall window); edit mode keeps the ✓/✗ actions and leaves on back,
+  Escape, or page deactivation.
+
+Data is the fork's own: `networkDetectionProvider`, `runTimeProvider`,
+`trafficsProvider` / `totalTrafficProvider`, `patchClashConfigProvider` (mode,
+tun, allowLan, mixedPort), `networkSettingProvider.systemProxy`,
+`localIpProvider`, `currentProfileProvider` (+`subscriptionInfo` for the
+expiry/usage meter), `coreHandlerProvider.getMemory() / getCoreVersion()` +
+`ProcessInfo.currentRss`, `getConnections()`, `requestsProvider`,
+`dnsQueriesProvider`, `currentGroupsStateProvider` /
+`selectedProxyNameProvider`. `ActivePollingMixin` gates the pollers. What the
+fork has no data for is omitted (exit-quality chips, organisation, DNS etc.);
+nothing is hard-coded.
+
+Also: `defaultPrimaryColor` in `lib/common/constant.dart` is now official's
+`0xFFF44847` (was `0xFF91B9E8`).
+
+Tests: `test/widgets/dashboard_layout_test.dart` rewritten for the new grid
+(2/4 columns, 440 max column width centered); the three SuperGrid-editor tests
+in `test/widgets/scaffold_back_test.dart` rewritten for the new edit mode
+(leaves on inactive page / system back / Escape).
+
 ## 1. What official 0.9.7 turned out to be
 
 The reference tree (`/tmp/flclash-official`, `version: 0.9.7+2026110401`,

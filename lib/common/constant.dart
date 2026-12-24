@@ -116,7 +116,7 @@ const proxiesListStoreKey = PageStorageKey<String>('proxies_list');
 const toolsStoreKey = PageStorageKey<String>('tools');
 const profilesStoreKey = PageStorageKey<String>('profiles');
 
-const defaultPrimaryColor = 0xFF91B9E8;
+const defaultPrimaryColor = 0xFFF44847;
 
 double getWidgetHeight(num lines) {
   final space = 14.mAp;
