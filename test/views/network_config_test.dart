@@ -1,17 +1,47 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/theme.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/config/network.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
-import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+
+/// A config row, whatever type argument the row was built with.
+final _rows = find.byWidgetPredicate((widget) => widget is ListItem);
+
+/// `TestApp` with the kit's own strings registered at the app root, as
+/// `lib/application.dart` does. A row's input dialog opens on the root
+/// navigator, above the page's `PrismPageScope`, and reads them there.
+Widget _app(Widget child) {
+  return MaterialApp(
+    navigatorKey: globalState.navigatorKey,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      AppUiLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
+    supportedLocales: AppLocalizations.delegate.supportedLocales,
+    builder: (context, child) {
+      globalState.measure = Measure.of(context, 1);
+      globalState.theme = CommonTheme.of(context, 1);
+      // ignore: deprecated_member_use
+      return MaterialUiCompatibilityBridge(
+        child: IconTheme(data: Theme.of(context).iconTheme, child: child!),
+      );
+    },
+    home: child,
+  );
+}
 
 class _ToggleCase {
   final String name;
@@ -93,12 +123,18 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    // The page watches both, so a state a test wrote before pumping it is
+    // still there when the first frame is built.
+    container.listen(patchClashConfigProvider, (_, _) {});
+    container.listen(networkSettingProvider, (_, _) {});
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: TestApp(
-          child: Scaffold(body: ListView(children: [item])),
+        child: _app(
+          PrismPageScope(
+            child: Scaffold(body: ListView(children: [item])),
+          ),
         ),
       ),
     );
@@ -112,11 +148,11 @@ void main() {
 
         expect(testCase.read(container), testCase.initial);
 
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(prism.Switch));
         await tester.pumpAndSettle();
         expect(testCase.read(container), !testCase.initial);
 
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(prism.Switch));
         await tester.pumpAndSettle();
         expect(testCase.read(container), testCase.initial);
       });
@@ -129,7 +165,7 @@ void main() {
       final initial = container.read(patchClashConfigProvider).tun.stack;
       final target = TunStack.values.firstWhere((item) => item != initial);
 
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(_rows.first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(target.name).last);
       await tester.pumpAndSettle();
@@ -149,7 +185,7 @@ void main() {
         (item) => item != initial,
       );
 
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(_rows.first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(target.name).last);
       await tester.pumpAndSettle();
@@ -169,7 +205,7 @@ void main() {
 
         await pumpItem(tester, const TunCongestionControllerItem());
 
-        expect(find.byType(ListTile), findsNothing);
+        expect(_rows, findsNothing);
       },
     );
 
@@ -186,7 +222,7 @@ void main() {
         isFalse,
       );
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pumpAndSettle();
 
       expect(
@@ -200,7 +236,7 @@ void main() {
     ) async {
       await pumpItem(tester, const TunForwardMulticastItem());
 
-      expect(find.byType(ListTile), findsNothing);
+      expect(_rows, findsNothing);
     });
 
     testWidgets('the route mode picker writes the chosen mode', (tester) async {
@@ -208,7 +244,7 @@ void main() {
       final initial = container.read(networkSettingProvider).routeMode;
       final target = RouteMode.values.firstWhere((item) => item != initial);
 
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(_rows.first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(_routeModeLabel(target)).last);
       await tester.pumpAndSettle();
@@ -219,9 +255,9 @@ void main() {
 
   group('outbound interface', () {
     Future<void> submit(WidgetTester tester, String text) async {
-      await tester.tap(find.byType(ListTile).first);
+      await tester.tap(_rows.first);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), text);
+      await tester.enterText(find.byType(prism.TextFormField), text);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
@@ -354,7 +390,11 @@ void main() {
     await pumpItem(tester, const NetworkResetButton());
     final l = currentAppLocalizations;
 
-    await tester.tap(find.byTooltip(l.reset));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is prism.Tooltip && widget.message == l.reset,
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(l.confirm));
     await tester.pumpAndSettle();
@@ -374,7 +414,7 @@ void main() {
 
       await pumpItem(tester, const RouteAddressItem());
 
-      expect(find.byType(ListTile), findsNothing);
+      expect(_rows, findsNothing);
     });
 
     testWidgets('is shown for every other route mode', (tester) async {
@@ -384,7 +424,7 @@ void main() {
 
       await pumpItem(tester, const RouteAddressItem());
 
-      expect(find.byType(ListTile), findsOneWidget);
+      expect(_rows, findsOneWidget);
     });
   });
 }

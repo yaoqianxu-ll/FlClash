@@ -1,7 +1,14 @@
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt;
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 class OverlayNetworkLoginItem extends StatelessWidget {
   final String url;
@@ -10,20 +17,20 @@ class OverlayNetworkLoginItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return DecorationListItem(
-      leading: const Icon(Symbols.login),
+    final appLocalizations = currentAppLocalizations;
+    return ListItem(
+      leading: const GlyphIcon(AppGlyphs.account),
       title: Text(appLocalizations.needsLogin),
       subtitle: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onPressed: () {
+      onTap: () {
         dialogs.openUrl(url);
       },
-      trailing: FilledButton.tonalIcon(
+      trailing: TonalButton(
+        label: appLocalizations.signIn,
+        glyph: AppGlyphs.openExternal,
         onPressed: () {
           dialogs.openUrl(url);
         },
-        icon: const Icon(Symbols.open_in_new),
-        label: Text(appLocalizations.signIn),
       ),
     );
   }

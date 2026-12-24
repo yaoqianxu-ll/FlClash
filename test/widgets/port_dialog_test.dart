@@ -1,7 +1,9 @@
+import 'package:fl_clash/common/prism_scope.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/config/config_dialog_kit.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +31,9 @@ Future<ProviderContainer> _openPortDialog(WidgetTester tester) async {
     UncontrolledProviderScope(
       container: container,
       child: TestApp(
-        child: Scaffold(body: ListView(children: const [PortItem()])),
+        child: PrismPageScope(
+          child: Scaffold(body: ListView(children: const [PortItem()])),
+        ),
       ),
     ),
   );
@@ -41,7 +45,7 @@ Future<ProviderContainer> _openPortDialog(WidgetTester tester) async {
 }
 
 Future<void> _expandMore(WidgetTester tester) async {
-  await tester.tap(find.byType(IconButton).first);
+  await tester.tap(find.text('Expand'));
   await tester.pumpAndSettle();
 }
 
@@ -52,20 +56,23 @@ void main() {
     final container = await _openPortDialog(tester);
     final config = container.read(patchClashConfigProvider);
 
-    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.byType(ConfigDialogField), findsOneWidget);
     expect(
-      tester.widget<TextFormField>(find.byType(TextFormField)).controller?.text,
+      tester
+          .widget<ConfigDialogField>(find.byType(ConfigDialogField))
+          .controller
+          .text,
       config.mixedPort.toString(),
     );
 
     await _expandMore(tester);
-    expect(find.byType(TextFormField), findsNWidgets(5));
+    expect(find.byType(ConfigDialogField), findsNWidgets(5));
   });
 
   testWidgets('rejects a mixed port outside the allowed range', (tester) async {
     await _openPortDialog(tester);
 
-    await tester.enterText(find.byType(TextFormField).first, '80');
+    await tester.enterText(find.byType(ConfigDialogField).first, '80');
     await tester.pumpAndSettle();
 
     expect(find.textContaining('1024'), findsWidgets);
@@ -77,7 +84,7 @@ void main() {
     await _openPortDialog(tester);
     await _expandMore(tester);
 
-    final fields = find.byType(TextFormField);
+    final fields = find.byType(ConfigDialogField);
     await tester.enterText(fields.at(1), '0');
     await tester.pumpAndSettle();
     final errorsWithDisabledPort = find
@@ -100,7 +107,7 @@ void main() {
     await _openPortDialog(tester);
     await _expandMore(tester);
 
-    final fields = find.byType(TextFormField);
+    final fields = find.byType(ConfigDialogField);
     await tester.enterText(fields.first, '7890');
     await tester.pumpAndSettle();
     await tester.enterText(fields.at(1), '7890');
@@ -115,7 +122,7 @@ void main() {
     final container = await _openPortDialog(tester);
     await _expandMore(tester);
 
-    final fields = find.byType(TextFormField);
+    final fields = find.byType(ConfigDialogField);
     await tester.enterText(fields.first, '7891');
     await tester.enterText(fields.at(1), '7892');
     await tester.enterText(fields.at(2), '7893');

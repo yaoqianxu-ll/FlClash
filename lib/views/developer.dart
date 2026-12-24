@@ -1,16 +1,25 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/common.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 class DeveloperView extends ConsumerStatefulWidget {
   const DeveloperView({super.key});
@@ -41,15 +50,15 @@ class _DeveloperViewState extends ConsumerState<DeveloperView> {
   }
 
   List<Widget> _buildOptionItems(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final errorColor = context.colorScheme.error;
     return [
       ListItem(
-        leading: const Icon(Symbols.notifications),
+        leading: const GlyphIcon(AppGlyphs.sparkle),
         title: Text(appLocalizations.messageTest),
         onTap: () {
           for (final level in MessageLevel.values) {
-            context.showNotifier(
+            dialogs.showNotifier(
               '${level.name}: ${appLocalizations.messageTestTip}',
               level: level,
             );
@@ -57,7 +66,7 @@ class _DeveloperViewState extends ConsumerState<DeveloperView> {
         },
       ),
       ListItem(
-        leading: const Icon(Symbols.bug_report),
+        leading: const GlyphIcon(AppGlyphs.logs),
         title: Text(appLocalizations.logsTest),
         onTap: () {
           for (int i = 0; i < 1000; i++) {
@@ -73,7 +82,7 @@ class _DeveloperViewState extends ConsumerState<DeveloperView> {
       ),
       if (globalState.canCrashCore)
         ListItem(
-          leading: Icon(Symbols.warning, color: errorColor),
+          leading: GlyphIcon(AppGlyphs.warning, color: errorColor),
           title: Text(
             appLocalizations.crashTest,
             style: TextStyle(color: errorColor),
@@ -91,7 +100,7 @@ class _DeveloperViewState extends ConsumerState<DeveloperView> {
           },
         ),
       ListItem(
-        leading: Icon(Symbols.delete_forever, color: errorColor),
+        leading: GlyphIcon(AppGlyphs.delete, color: errorColor),
         title: Text(
           appLocalizations.clearData,
           style: TextStyle(color: errorColor),
@@ -109,7 +118,7 @@ class _DeveloperViewState extends ConsumerState<DeveloperView> {
         },
       ),
       ListItem(
-        leading: const Icon(Symbols.cleaning_services),
+        leading: const GlyphIcon(AppGlyphs.broom),
         title: Text(appLocalizations.pruneCache),
         onTap: () => _runLoading(
           () => ref.read(storeActionProvider.notifier).shakingStore(),
@@ -120,36 +129,37 @@ class _DeveloperViewState extends ConsumerState<DeveloperView> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final enable = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
-    return CommonScaffold(
-      title: appLocalizations.developerMode,
-      isLoading: _isLoading,
-      body: ListView(
-        padding: sectionPagePadding,
-        children: [
-          generateSectionV3(
-            isFirst: true,
-            items: [
-              ListItem.toggle(
-                leading: const Icon(Symbols.developer_mode),
-                title: Text(appLocalizations.developerMode),
-                value: enable,
-                onChanged: (value) {
-                  ref
-                      .read(appSettingProvider.notifier)
-                      .update((state) => state.copyWith(developerMode: value));
-                },
-              ),
-            ],
-          ),
-          generateSectionV3(
-            title: appLocalizations.options,
-            items: _buildOptionItems(context),
-          ),
-        ],
+    return PrismPageScope(
+      child: Scaffold(
+        title: appLocalizations.developerMode,
+        isLoading: _isLoading,
+        body: SectionsView(
+          bottom: 20,
+          children: [
+            generateSection(
+              items: [
+                ListItem.toggle(
+                  leading: const GlyphIcon(AppGlyphs.code),
+                  title: Text(appLocalizations.developerMode),
+                  value: enable,
+                  onChanged: (value) {
+                    ref
+                        .read(appSettingProvider.notifier)
+                        .update((state) => state.copyWith(developerMode: value));
+                  },
+                ),
+              ],
+            ),
+            generateSection(
+              title: appLocalizations.options,
+              items: _buildOptionItems(context),
+            ),
+          ],
+        ),
       ),
     );
   }

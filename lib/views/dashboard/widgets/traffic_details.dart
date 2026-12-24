@@ -1,11 +1,17 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/core/method.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/core.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/active_polling.dart';
+import 'package:fl_clash/widgets/donut_chart.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:prism_ui/prism_ui.dart' hide commonDuration;
+
+import '../prism_cards.dart';
 
 enum _TrafficDirection {
   both,
@@ -16,6 +22,12 @@ enum _TrafficDirection {
     both => node.up + node.down,
     upload => node.up,
     download => node.down,
+  };
+
+  Glyph get glyph => switch (this) {
+    both => AppGlyphs.swap,
+    upload => AppGlyphs.arrowUp,
+    download => AppGlyphs.arrowDown,
   };
 }
 
@@ -66,10 +78,9 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.appLocalizations;
-    return CommonDialog(
+    final l10n = currentAppLocalizations;
+    return AlertDialog(
       title: l10n.nodeTrafficUsage,
-      maxWidth: 320,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -80,32 +91,31 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CommonTabBar<_TrafficDirection>(
-            groupValue: _direction,
-            thumbColor: context.colorScheme.secondaryContainer,
-            onValueChanged: (value) {
-              if (value != null) {
-                setState(() => _direction = value);
-              }
-            },
-            children: {
-              _TrafficDirection.both: _buildDirectionLabel(
-                context,
-                _TrafficDirection.both,
-                l10n.trafficBoth,
-              ),
-              _TrafficDirection.upload: _buildDirectionLabel(
-                context,
-                _TrafficDirection.upload,
-                l10n.upload,
-              ),
-              _TrafficDirection.download: _buildDirectionLabel(
-                context,
-                _TrafficDirection.download,
-                l10n.download,
-              ),
-            },
+          SegmentedControl<_TrafficDirection>(
+            segments: [
+              for (final direction in _TrafficDirection.values)
+                (direction, _labelOf(l10n, direction)),
+            ],
+            value: _direction,
+            onChanged: (value) => setState(() => _direction = value),
           ),
+          if (_snapshot.data case final nodes?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final direction in _TrafficDirection.values)
+                    _DirectionFigure(
+                      direction: direction,
+                      total: nodes
+                          .where((node) => _showDirect || node.name != 'DIRECT')
+                          .fold(0, (sum, node) => sum + direction.value(node)),
+                      selected: direction == _direction,
+                    ),
+                ],
+              ),
+            ),
           const SizedBox(height: 16),
           if (_snapshot.hasError)
             Padding(
@@ -115,7 +125,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
           else if (!_snapshot.hasData)
             const SizedBox(
               height: 80,
-              child: Center(child: CommonCircleLoading()),
+              child: Center(child: ActivityIndicator()),
             )
           else
             _buildBreakdown(context, _snapshot.requireData),
@@ -124,57 +134,15 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
     );
   }
 
-  Widget _buildDirectionLabel(
-    BuildContext context,
-    _TrafficDirection direction,
-    String label,
-  ) {
-    final value = _snapshot.data
-        ?.where((node) => _showDirect || node.name != 'DIRECT')
-        .fold(0, (sum, node) => sum + direction.value(node));
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label),
-          if (value != null)
-            TweenAnimationBuilder<double>(
-              tween: Tween(end: direction == _direction ? 0 : 1),
-              duration: context.motionDuration(midDuration),
-              curve: Easing.standard,
-              builder: (context, progress, child) => ClipRect(
-                child: Align(
-                  heightFactor: progress,
-                  child: Opacity(opacity: progress, child: child),
-                ),
-              ),
-              child: ExcludeSemantics(
-                excluding: direction == _direction,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(switch (direction) {
-                      _TrafficDirection.upload => Symbols.arrow_upward,
-                      _TrafficDirection.download => Symbols.arrow_downward,
-                      _TrafficDirection.both => Symbols.mobiledata_arrows,
-                    }, size: 12),
-                    const SizedBox(width: 2),
-                    Text(
-                      _formatTraffic(value),
-                      style: context.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  String _labelOf(AppLocalizations l10n, _TrafficDirection direction) =>
+      switch (direction) {
+        _TrafficDirection.both => l10n.trafficBoth,
+        _TrafficDirection.upload => l10n.upload,
+        _TrafficDirection.download => l10n.download,
+      };
 
   Widget _buildBreakdown(BuildContext context, List<NodeTraffic> nodes) {
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
     final total = nodes.fold(0, (sum, node) => sum + _direction.value(node));
     final direct = nodes.where((node) => node.name == 'DIRECT').firstOrNull;
     final directValue = direct == null ? 0 : _direction.value(direct);
@@ -247,7 +215,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
       (
         node: direct ?? const NodeTraffic(name: 'DIRECT'),
         value: directValue,
-        color: colors.onSurfaceVariant.opacity38,
+        color: colors.onSurfaceVariant.withValues(alpha: 0.38),
       ),
     ]);
     return Column(
@@ -286,14 +254,17 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                           _TrafficDirection.upload => l10n.uploadTraffic,
                           _TrafficDirection.download => l10n.downloadTraffic,
                         },
-                        style: context.textTheme.bodySmall,
+                        style: dashboardCardNoteOf(context),
                         textAlign: TextAlign.center,
                       ),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           _formatTraffic(chartTotal),
-                          style: context.textTheme.titleMedium,
+                          style: AppTextStyle.title3.of(
+                            context,
+                            emphasized: true,
+                          ),
                         ),
                       ),
                     ],
@@ -316,7 +287,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
     _TrafficSlice slice,
     int chartTotal,
   ) {
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
     final colors = context.colorScheme;
     final isDirect = slice.node?.name == 'DIRECT';
     return Padding(
@@ -339,7 +310,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                               height: 4,
                               decoration: ShapeDecoration(
                                 color: slice.color,
-                                shape: AppShape.circle,
+                                shape: AppShape.all(AppCorner.full),
                               ),
                             ),
                             if (i < 2) const SizedBox(width: 3),
@@ -350,7 +321,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                         height: 8,
                         decoration: ShapeDecoration(
                           color: slice.color,
-                          shape: AppShape.full,
+                          shape: AppShape.all(AppCorner.full),
                         ),
                       ),
               ),
@@ -369,26 +340,17 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                                   : slice.node?.name ?? l10n.other,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: context.textTheme.bodyMedium,
+                              style: AppTextStyle.subheadline.of(context),
                             ),
                           ),
                         ),
                         if (isDirect)
                           IconButton(
                             tooltip: _showDirect ? l10n.hide : l10n.show,
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            style: IconButton.styleFrom(
-                              tapTargetSize: MaterialTapTargetSize.padded,
-                            ),
                             onPressed: () =>
                                 setState(() => _showDirect = !_showDirect),
-                            icon: Icon(
-                              _showDirect
-                                  ? Symbols.visibility
-                                  : Symbols.visibility_off,
+                            icon: GlyphIcon(
+                              _showDirect ? AppGlyphs.eye : AppGlyphs.eyeOff,
                               size: 18,
                               color: colors.onSurfaceVariant,
                             ),
@@ -400,9 +362,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                         slice.node!.provider,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: context.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                        style: dashboardCardNoteOf(context),
                       ),
                   ],
                 ),
@@ -415,7 +375,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                 children: [
                   Text(
                     _formatTraffic(slice.value),
-                    style: context.textTheme.bodySmall,
+                    style: dashboardCardNoteOf(context),
                   ),
                   if (!isDirect || _showDirect) ...[
                     SizedBox(
@@ -424,9 +384,7 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
                     ),
                     Text(
                       '${(chartTotal == 0 ? 0 : slice.value / chartTotal * 100).toStringAsFixed(1)}%',
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      style: dashboardCardNoteOf(context),
                     ),
                   ],
                 ],
@@ -434,6 +392,39 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _DirectionFigure extends StatelessWidget {
+  const _DirectionFigure({
+    required this.direction,
+    required this.total,
+    required this.selected,
+  });
+
+  final _TrafficDirection direction;
+  final int total;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected
+        ? context.colorScheme.primary
+        : context.colorScheme.onSurfaceVariant;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GlyphIcon(direction.glyph, size: 14, color: color),
+          const SizedBox(width: 4),
+          Text(
+            _formatTraffic(total),
+            style: dashboardCardNoteOf(context).copyWith(color: color),
+          ),
+        ],
       ),
     );
   }

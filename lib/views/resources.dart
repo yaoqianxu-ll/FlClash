@@ -1,28 +1,43 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension;
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/views/networking/prism_record.dart';
+import 'package:fl_clash/widgets/fade_box.dart';
+import 'package:fl_clash/widgets/input.dart';
+import 'package:fl_clash/widgets/loading.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart'
+    hide IconButton, Scaffold;
 import 'package:path/path.dart' hide context;
+import 'package:prism_ui/prism_ui.dart'
+    show
+        AppTextStyle,
+        BuildContextExtension,
+        IconButton,
+        IconButtonData,
+        SectionsView,
+        generateSection;
 
 class ResourcesView extends ConsumerWidget {
   const ResourcesView({super.key});
 
-  Future<void> _updateInterval(
-    BuildContext context,
-    WidgetRef ref,
-    int updateInterval,
-  ) async {
-    final appLocalizations = context.appLocalizations;
+  Future<void> _updateInterval(WidgetRef ref, int updateInterval) async {
+    final appLocalizations = currentAppLocalizations;
     final value = await dialogs.showCommonDialog<String>(
       child: InputDialog(
         title: appLocalizations.geoAutoUpdateInterval,
@@ -60,7 +75,7 @@ class ResourcesView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const geoResources = GeoResource.values;
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final geoSetting = ref.watch(
       patchClashConfigProvider.select(
         (state) => (
@@ -69,6 +84,10 @@ class ResourcesView extends ConsumerWidget {
         ),
       ),
     );
+    final isUpdating = [
+      for (final geoResource in geoResources)
+        ref.watch(isUpdatingProvider(geoResource.updatingKey)),
+    ].any((value) => value);
 
     void updateAutoUpdate(bool value) {
       ref
@@ -76,72 +95,62 @@ class ResourcesView extends ConsumerWidget {
           .update((state) => state.copyWith(geoAutoUpdate: value));
     }
 
-    return CommonScaffold(
-      title: context.appLocalizations.resources,
-      actions: [
-        Consumer(
-          builder: (_, ref, _) {
-            final isUpdating = [
-              for (final geoResource in geoResources)
-                ref.watch(isUpdatingProvider(geoResource.updatingKey)),
-            ].any((value) => value);
-            return IconButton(
-              tooltip: appLocalizations.sync,
-              onPressed: isUpdating
-                  ? null
-                  : () async {
-                      await globalState.safeRun<void>(
-                        ref
-                            .read(geoResourceActionProvider.notifier)
-                            .updateAllGeoResources,
-                        silence: false,
-                      );
-                    },
-              icon: const Icon(Symbols.sync),
-            );
-          },
-        ),
-      ],
-      body: ListView(
-        padding: sectionPagePadding,
-        children: [
-          generateSectionV3(
-            title: appLocalizations.geoOptions,
-            isFirst: true,
-            items: [
-              DecorationListItem(
-                minVerticalPadding: 8,
-                contentPadding: const EdgeInsets.only(left: 16, right: 8),
-                title: Text(appLocalizations.geoAutoUpdate),
-                onPressed: () {
-                  updateAutoUpdate(!geoSetting.autoUpdate);
-                },
-                trailing: Switch(
+    return PrismPageScope(
+      child: Scaffold(
+        title: appLocalizations.resources,
+        iconActions: [
+          IconButtonData(
+            glyph: AppGlyphs.sync,
+            tooltip: appLocalizations.sync,
+            isLoading: isUpdating,
+            onPressed: isUpdating
+                ? null
+                : () async {
+                    await globalState.safeRun<void>(
+                      ref
+                          .read(geoResourceActionProvider.notifier)
+                          .updateAllGeoResources,
+                      silence: false,
+                    );
+                  },
+          ),
+        ],
+        body: SectionsView(
+          bottom: 20,
+          children: [
+            generateSection(
+              title: appLocalizations.geoOptions,
+              items: [
+                ListItem.toggle(
+                  leading: const GlyphIcon(AppGlyphs.autoCheckUpdate),
+                  title: Text(appLocalizations.geoAutoUpdate),
                   value: geoSetting.autoUpdate,
                   onChanged: updateAutoUpdate,
                 ),
-              ),
-              DecorationListItem(
-                minVerticalPadding: 8,
-                title: Text(appLocalizations.geoAutoUpdateInterval),
-                onPressed: () {
-                  _updateInterval(context, ref, geoSetting.updateInterval);
-                },
-                trailing: Text(
-                  appLocalizations.hoursCount(geoSetting.updateInterval),
-                  style: context.textTheme.bodyMedium?.toSoftBold,
+                ListItem(
+                  leading: const GlyphIcon(AppGlyphs.clock),
+                  title: Text(appLocalizations.geoAutoUpdateInterval),
+                  trailing: Text(
+                    appLocalizations.hoursCount(geoSetting.updateInterval),
+                    style: AppTextStyle.subheadline
+                        .of(context)
+                        .copyWith(color: context.colorScheme.onSurfaceVariant),
+                  ),
+                  onTap: () {
+                    _updateInterval(ref, geoSetting.updateInterval);
+                  },
                 ),
-              ),
-            ],
-          ),
-          generateSectionV3(
-            title: appLocalizations.geoResources,
-            items: [
-              for (final geoResource in geoResources)
-                _GeoResourceListItem(geoResource),
-            ],
-          ),
-        ],
+              ],
+            ),
+            generateSection(
+              title: appLocalizations.geoResources,
+              items: [
+                for (final geoResource in geoResources)
+                  _GeoResourceListItem(geoResource),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -243,10 +252,8 @@ class _GeoResourceListItemState extends ConsumerState<_GeoResourceListItem> {
       future: _fileInfoFuture,
       builder: (context, snapshot) {
         final fileInfo = snapshot.data;
-        return DecorationListItem(
-          minVerticalPadding: 8,
-          contentPadding: const EdgeInsets.only(left: 16, right: 8),
-          onPressed: url == null
+        return ListItem(
+          onTap: url == null
               ? null
               : () {
                   _updateUrl(url);
@@ -261,9 +268,9 @@ class _GeoResourceListItemState extends ConsumerState<_GeoResourceListItem> {
                     url,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.bodySmall?.copyWith(
-                      color: context.colorScheme.onSurfaceVariant,
-                    ),
+                    style: AppTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: context.colorScheme.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -277,13 +284,13 @@ class _GeoResourceListItemState extends ConsumerState<_GeoResourceListItem> {
                     spacing: 4,
                     runSpacing: 4,
                     children: [
-                      MetaChip(label: fileInfo.size.traffic.show),
-                      MetaChip(
+                      PrismRecordTag(label: fileInfo.size.traffic.show),
+                      PrismRecordTag(
                         label:
                             fileInfo.lastModified?.getLastUpdateTimeDesc(
                               context,
                             ) ??
-                            context.appLocalizations.unknown,
+                            currentAppLocalizations.unknown,
                       ),
                     ],
                   ),
@@ -302,9 +309,9 @@ class _GeoResourceListItemState extends ConsumerState<_GeoResourceListItem> {
                       ),
                     )
                   : IconButton(
-                      tooltip: context.appLocalizations.sync,
+                      tooltip: currentAppLocalizations.sync,
                       onPressed: _handleUpdateGeoDataItem,
-                      icon: const Icon(Symbols.sync),
+                      icon: const GlyphIcon(AppGlyphs.sync),
                     ),
             ),
           ),
@@ -328,7 +335,7 @@ class UpdateGeoUrlFormDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     return InputDialog(
       autovalidateMode: AutovalidateMode.onUserInteraction,
       title: title,

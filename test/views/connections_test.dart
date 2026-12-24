@@ -5,11 +5,11 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/connection/connections.dart';
-import 'package:fl_clash/widgets/null_status.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
@@ -95,7 +95,7 @@ void main() {
 
     await pumpConnections(tester);
 
-    expect(find.byType(NullStatus), findsOneWidget);
+    expect(find.byType(prism.NullStatus), findsOneWidget);
     expect(tester.takeException(), null);
 
     await teardownView(tester);
@@ -113,7 +113,7 @@ void main() {
     await tester.pump(commonDuration);
     await tester.pump(commonDuration);
 
-    expect(find.byType(NullStatus), findsNothing);
+    expect(find.byType(prism.NullStatus), findsNothing);
     expect(find.textContaining('alpha.test'), findsWidgets);
     expect(find.textContaining('beta.test'), findsWidgets);
     expect(tester.takeException(), null);
@@ -153,7 +153,7 @@ void main() {
 
     await pumpConnections(tester);
 
-    expect(find.byType(NullStatus), findsOneWidget);
+    expect(find.byType(prism.NullStatus), findsOneWidget);
     expect(tester.takeException(), null);
 
     await teardownView(tester);

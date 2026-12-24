@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/enum/enum.dart' hide ItemPosition;
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:flutter/services.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' hide BuildContextExtension;
 import 'package:wifi_ssid/wifi_ssid.dart';
 
 class OnDemandView extends ConsumerStatefulWidget {
@@ -119,7 +121,6 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     final appLocalizations = context.appLocalizations;
     final newSSID = await dialogs.showCommonDialog<String>(
       child: InputDialog(
-        autofocus: ssid == null,
         title: ssid == null
             ? appLocalizations.addSsid
             : appLocalizations.editSsid,
@@ -162,7 +163,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     required bool isEditing,
   }) {
     final position = ItemPosition.get(index, length);
-    return ReorderableDelayedDragStartListener(
+    return ReorderDragStartListener(
       key: ValueKey(ssid),
       index: index,
       child: Padding(
@@ -213,9 +214,9 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     required VoidCallback onPressed,
   }) {
     final appLocalizations = context.appLocalizations;
-    return CommonMinFilledButtonTheme(
+    return MinFilledButtonTheme(
       child: FilledButton(
-        style: FilledButton.styleFrom(
+        style: ButtonStyle.from(
           backgroundColor: authorized ? null : context.colorScheme.error,
           foregroundColor: authorized ? null : context.colorScheme.onError,
           padding: const EdgeInsets.symmetric(
@@ -293,8 +294,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
               onPressed: _handleRequestIgnoreBatteryOptimization,
             ),
           ),
-          if (isLoading)
-            const SizedBox.square(dimension: 32, child: CommonCircleLoading()),
+          if (isLoading) const ActivityIndicator(size: 24),
         ],
       ),
     );
@@ -318,9 +318,8 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
   }
 
   Widget _buildPrerequisites() {
-    return generateSectionV3(
+    return generateSection(
       title: context.appLocalizations.prerequisites,
-      isFirst: !system.isIOS,
       items: [
         if (_isAndroid) _buildBatteryOptimizationItem(),
         if (_isAndroid || _isMacOS) _buildLocationPermissionItem(),
@@ -333,26 +332,20 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     final hasSelection = ref.watch(itemsProvider(key)).isNotEmpty;
     return ListHeader(
       title: appLocalizations.excludeSsids,
-      subTitle: appLocalizations.excludeSsidsDesc,
+      caption: appLocalizations.excludeSsidsDesc,
       actions: [
         if (hasSelection)
-          CommonMinIconButtonTheme(
-            child: IconButton.filledTonal(
-              tooltip: context.appLocalizations.delete,
-              onPressed: _handleDelete,
-              icon: const Icon(Symbols.delete),
-            ),
+          IconButtonData(
+            glyph: AppGlyphs.delete,
+            tooltip: appLocalizations.delete,
+            onPressed: _handleDelete,
           ),
-        CommonMinFilledButtonTheme(
-          child: hasSelection
-              ? FilledButton(
-                  onPressed: _handleSelectAll,
-                  child: Text(appLocalizations.selectAll),
-                )
-              : FilledButton.tonal(
-                  onPressed: _handleAddOrUpdate,
-                  child: Text(appLocalizations.add),
-                ),
+        IconButtonData(
+          glyph: hasSelection ? AppGlyphs.selectAll : AppGlyphs.addCircle,
+          tooltip: hasSelection
+              ? appLocalizations.selectAll
+              : appLocalizations.add,
+          onPressed: hasSelection ? _handleSelectAll : _handleAddOrUpdate,
         ),
       ],
     );
@@ -370,7 +363,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
             padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 48),
             child: NullStatus(
               label: context.appLocalizations.ssidsEmpty,
-              illustration: NullStatusIllustration.wifi,
+              illustration: Illustration.search,
             ),
           ),
         ),
@@ -388,7 +381,7 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
         top: 12,
         bottom: 16 + MediaQuery.viewPaddingOf(context).bottom,
       ),
-      sliver: SliverReorderableList(
+      sliver: SliverPrismReorderableList(
         itemBuilder: (_, index) => itemAt(index),
         proxyDecorator: (child, index, animation) =>
             commonProxyDecorator(itemAt(index), index, animation),
@@ -403,49 +396,48 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
     final appLocalizations = context.appLocalizations;
     final excludeSSIDs = ref.watch(excludeSSIDsProvider);
     final selectedItems = ref.watch(itemsProvider(key));
-    return CommonPopScope(
-      canPop: selectedItems.isEmpty,
-      onPop: (_) {
-        if (selectedItems.isNotEmpty) {
-          ref.read(itemsProvider(key).notifier).value = {};
-          return false;
-        }
-        return true;
-      },
-      child: CommonScaffold(
-        body: CustomScrollView(
-          slivers: [
-            if (system.isIOS)
-              SliverPadding(
-                padding: sectionPagePadding.copyWith(bottom: 0),
-                sliver: SliverToBoxAdapter(
-                  child: generateSectionV3(
-                    isFirst: true,
-                    items: [
-                      ListItem.toggle(
-                        title: Text(appLocalizations.alwaysOn),
-                        subtitle: Text(appLocalizations.alwaysOnDesc),
-                        value: ref.watch(alwaysOnProvider),
-                        onChanged: (value) {
-                          ref.read(alwaysOnProvider.notifier).value = value;
-                        },
-                      ),
-                    ],
+    return PrismPageScope(
+      child: PopGuard(
+        onPop: selectedItems.isEmpty
+            ? null
+            : (_) {
+                ref.read(itemsProvider(key).notifier).value = {};
+                return false;
+              },
+        child: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              if (system.isIOS)
+                SliverPadding(
+                  padding: sectionPagePadding.copyWith(bottom: 0),
+                  sliver: SliverToBoxAdapter(
+                    child: generateSection(
+                      items: [
+                        ListItem.toggle(
+                          title: Text(appLocalizations.alwaysOn),
+                          subtitle: Text(appLocalizations.alwaysOnDesc),
+                          value: ref.watch(alwaysOnProvider),
+                          onChanged: (value) {
+                            ref.read(alwaysOnProvider.notifier).value = value;
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+              SliverPadding(
+                padding: sectionPagePadding.copyWith(bottom: 0),
+                sliver: SliverToBoxAdapter(child: _buildPrerequisites()),
               ),
-            SliverPadding(
-              padding: sectionPagePadding.copyWith(bottom: 0),
-              sliver: SliverToBoxAdapter(child: _buildPrerequisites()),
-            ),
-            SliverPadding(
-              padding: sectionPagePadding.copyWith(bottom: 0),
-              sliver: SliverToBoxAdapter(child: _buildExcludeSsidsHeader()),
-            ),
-            _buildExcludeSsidsList(excludeSSIDs, selectedItems),
-          ],
+              SliverPadding(
+                padding: sectionPagePadding.copyWith(bottom: 0),
+                sliver: SliverToBoxAdapter(child: _buildExcludeSsidsHeader()),
+              ),
+              _buildExcludeSsidsList(excludeSSIDs, selectedItems),
+            ],
+          ),
+          title: context.appLocalizations.onDemand,
         ),
-        title: context.appLocalizations.onDemand,
       ),
     );
   }

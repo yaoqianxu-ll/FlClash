@@ -1,14 +1,16 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/core.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/active_polling.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+
+import '../prism_cards.dart';
 
 class GoroutineInfo extends ConsumerStatefulWidget {
   final Future<int> Function()? countReader;
@@ -62,42 +64,33 @@ class _GoroutineInfoState extends ConsumerState<GoroutineInfo>
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     return SizedBox(
       height: getWidgetHeight(1),
       child: RepaintBoundary(
-        child: CommonCard(
-          radius: AppCorner.lg,
-          onPressed: () {},
-          info: Info(
-            iconData: Symbols.account_tree,
-            label: appLocalizations.goroutineInfo,
-          ),
-          child: Container(
-            padding: baseInfoEdgeInsets.copyWith(top: 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.end,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: globalState.measure.bodyMediumHeight + 2,
-                  child: ValueListenableBuilder(
-                    valueListenable: _countNotifier,
-                    builder: (_, count, _) => Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$count',
-                          style: context.textTheme.bodyMedium?.toLight
-                              .adjustSize(1),
-                        ),
-                      ],
+        child: DashboardCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              DashboardCardHeader(
+                glyph: AppGlyphs.cpu,
+                title: appLocalizations.goroutineInfo,
+              ),
+              SizedBox(
+                height: 24,
+                child: ValueListenableBuilder(
+                  valueListenable: _countNotifier,
+                  builder: (_, count, _) => Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      '$count',
+                      style: dashboardCardValueOf(context),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

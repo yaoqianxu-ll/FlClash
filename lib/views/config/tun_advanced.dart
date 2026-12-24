@@ -2,10 +2,13 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/widgets/config_item.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 const _maxPort = 65535;
 const _maxUint32 = 0xFFFFFFFF;
@@ -279,23 +282,18 @@ class TunAdvancedListView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final isLinux = this.isLinux ?? system.isLinux;
-    return ListView(
-      padding: sectionPagePadding.copyWith(
-        bottom:
-            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
-      ),
+    return SectionsView(
       children: [
-        generateSectionV3(
+        generateSection(
           title: appLocalizations.general,
-          isFirst: true,
           items: tunAdvancedGeneralItems(),
         ),
         if (isLinux) ...[
-          generateSectionV3(
+          generateSection(
             title: appLocalizations.tunFilter,
             items: tunAdvancedFilterItems(),
           ),
-          generateSectionV3(title: 'Linux', items: tunAdvancedLinuxItems()),
+          generateSection(title: 'Linux', items: tunAdvancedLinuxItems()),
         ],
       ],
     );
@@ -323,7 +321,7 @@ class TunAdvancedResetButton extends ConsumerWidget {
                   state.copyWith(tun: state.tun.withoutProfileOverrides()),
             );
       },
-      icon: const Icon(Symbols.replay),
+      icon: const GlyphIcon(AppGlyphs.undo),
     );
   }
 }
@@ -337,11 +335,12 @@ class TunAdvancedItem extends StatelessWidget {
     return ListItem.open(
       title: Text(appLocalizations.tunAdvanced),
       subtitle: Text(appLocalizations.tunAdvancedDesc),
-      blur: false,
-      widget: BaseScaffold(
-        title: appLocalizations.tunAdvanced,
-        actions: const [TunAdvancedResetButton()],
-        body: const TunAdvancedListView(),
+      widget: PrismPageScope(
+        child: Scaffold(
+          title: appLocalizations.tunAdvanced,
+          actions: const [TunAdvancedResetButton()],
+          body: const TunAdvancedListView(),
+        ),
       ),
     );
   }

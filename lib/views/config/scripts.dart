@@ -3,15 +3,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/enum/enum.dart' hide ItemPosition;
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide BuildContextExtension, BaseNavigator;
 
 class ScriptsView extends ConsumerStatefulWidget {
   const ScriptsView({super.key});
@@ -54,21 +56,20 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     return NullStatusSwitcher(
       isEmpty: scripts.isEmpty,
       nullStatus: NullStatus(
-        illustration: NullStatusIllustration.scripts,
+        illustration: Illustration.search,
         label: appLocalizations.nullTip(appLocalizations.script),
       ),
-      child: ReorderableListView.builder(
+      child: PrismReorderableListView(
         padding: EdgeInsets.fromLTRB(
           16,
           16,
           16,
           16 + MediaQuery.viewPaddingOf(context).bottom,
         ),
-        buildDefaultDragHandles: false,
         itemCount: scripts.length,
         itemBuilder: (_, index) {
           final script = scripts[index];
-          return ReorderableDelayedDragStartListener(
+          return ReorderDragStartListener(
             key: ValueKey(script.id),
             index: index,
             child: _buildItem(script, index, scripts.length),
@@ -305,44 +306,42 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     final appLocalizations = context.appLocalizations;
     final scripts = ref.watch(scriptsProvider).value ?? [];
     final isLoading = ref.watch(loadingProvider(LoadingTag.scripts));
-    return CommonScaffold(
-      isLoading: isLoading,
-      actions: [
-        CommonPopupBox(
-          targetBuilder: (open) {
-            return CommonMinFilledButtonTheme(
-              child: FilledButton.tonal(
-                onPressed: () {
-                  final isMobile = ref.read(isMobileViewProvider);
-                  open(offset: Offset(0, isMobile ? 0 : 20));
-                },
-                child: Text(appLocalizations.add),
-              ),
-            );
-          },
-          popupBuilder: (_) => CommonPopupMenu(
-            items: [
-              CommonPopupMenuItem(
-                icon: Symbols.edit,
-                label: appLocalizations.startFromScratch,
-                onPressed: _handleToEditor,
-              ),
-              CommonPopupMenuItem(
-                icon: Symbols.cloud_download,
-                label: appLocalizations.importUrl,
-                onPressed: _handleImportFromUrl,
-              ),
-              CommonPopupMenuItem(
-                icon: Symbols.upload_file,
-                label: appLocalizations.importFile,
-                onPressed: _handleImportFromFile,
-              ),
-            ],
+    return PrismPageScope(
+      child: Scaffold(
+        isLoading: isLoading,
+        actions: [
+          PopupAnchor(
+            targetBuilder: (open) {
+              return IconButton(
+                tooltip: appLocalizations.add,
+                onPressed: open,
+                icon: const GlyphIcon(AppGlyphs.addCircle),
+              );
+            },
+            popupBuilder: (_) => PopupMenu(
+              items: [
+                PopupMenuItem(
+                  glyph: AppGlyphs.compose,
+                  label: appLocalizations.startFromScratch,
+                  onPressed: _handleToEditor,
+                ),
+                PopupMenuItem(
+                  glyph: AppGlyphs.cloudDownload,
+                  label: appLocalizations.importUrl,
+                  onPressed: _handleImportFromUrl,
+                ),
+                PopupMenuItem(
+                  glyph: AppGlyphs.importFile,
+                  label: appLocalizations.importFile,
+                  onPressed: _handleImportFromFile,
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-      body: _buildContent(scripts),
-      title: appLocalizations.script,
+        ],
+        body: _buildContent(scripts),
+        title: appLocalizations.script,
+      ),
     );
   }
 }
@@ -375,32 +374,32 @@ class _ScriptItemMenu extends ConsumerWidget {
             ? const Padding(
                 key: ValueKey('loading'),
                 padding: EdgeInsets.all(12),
-                child: CommonCircleLoading(),
+                child: ActivityIndicator(size: 24),
               )
-            : CommonPopupBox(
+            : PopupAnchor(
                 key: const ValueKey('menu'),
-                popupBuilder: (_) => CommonPopupMenu(
+                popupBuilder: (_) => PopupMenu(
                   items: [
-                    CommonPopupMenuItem(
-                      icon: Symbols.edit,
+                    PopupMenuItem(
+                      glyph: AppGlyphs.edit,
                       label: appLocalizations.edit,
                       onPressed: onEdit,
                     ),
                     if (script.url != null) ...[
-                      CommonPopupMenuItem(
-                        icon: Symbols.link,
+                      PopupMenuItem(
+                        glyph: AppGlyphs.link,
                         label: appLocalizations.url,
                         onPressed: onEditUrl,
                       ),
-                      CommonPopupMenuItem(
-                        icon: Symbols.sync,
+                      PopupMenuItem(
+                        glyph: AppGlyphs.sync,
                         label: appLocalizations.sync,
                         onPressed: onUpdate,
                       ),
                     ],
-                    CommonPopupMenuItem(
+                    PopupMenuItem(
                       danger: true,
-                      icon: Symbols.delete,
+                      glyph: AppGlyphs.delete,
                       label: appLocalizations.delete,
                       onPressed: onDelete,
                     ),
@@ -412,7 +411,7 @@ class _ScriptItemMenu extends ConsumerWidget {
                     onPressed: () {
                       open();
                     },
-                    icon: const Icon(Symbols.more_vert),
+                    icon: const GlyphIcon(AppGlyphs.more),
                   );
                 },
               ),

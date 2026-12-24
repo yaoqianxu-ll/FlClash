@@ -55,9 +55,11 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: const TestApp(
-          child: ProfileIdProvider(
-            profileId: _profileId,
-            child: CustomScrollView(slivers: [ScriptContent()]),
+          child: PrismPageScope(
+            child: ProfileIdProvider(
+              profileId: _profileId,
+              child: CustomScrollView(slivers: [ScriptContent()]),
+            ),
           ),
         ),
       ),

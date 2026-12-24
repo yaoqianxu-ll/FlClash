@@ -1,9 +1,10 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/views/logs.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/views/networking/prism_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -35,10 +36,10 @@ void main() {
     expect(find.text('CORE', findRichText: true), findsOneWidget);
     expect(find.text('ERROR', findRichText: true), findsOneWidget);
     expect(
-      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      tester.widget<prism.SelectableText>(find.byType(prism.SelectableText)).data,
       payload,
     );
-    final header = tester.getRect(find.byType(RecordHeader));
+    final header = tester.getRect(find.byType(PrismRecordHeader));
     expect(
       tester.getTopLeft(find.text('ERROR', findRichText: true)).dy,
       lessThan(header.bottom + 1),

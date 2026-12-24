@@ -6,6 +6,7 @@ import 'package:fl_clash/views/developer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -50,7 +51,8 @@ void main() {
     await _pumpDeveloperView(tester, container);
 
     final initial = container.read(appSettingProvider).developerMode;
-    await tester.tap(find.byType(Switch));
+    // The header row is a prism ListItem.toggle, whose switch is prism's own.
+    await tester.tap(find.byType(prism.Switch));
     await tester.pumpAndSettle();
 
     expect(container.read(appSettingProvider).developerMode, !initial);

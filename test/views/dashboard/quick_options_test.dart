@@ -5,6 +5,7 @@ import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/widgets/quick_options.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -79,11 +80,11 @@ void main() {
 
         expect(testCase.read(container), testCase.initial);
 
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(prism.Switch));
         await tester.pumpAndSettle();
         expect(testCase.read(container), !testCase.initial);
 
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(prism.Switch));
         await tester.pumpAndSettle();
         expect(testCase.read(container), testCase.initial);
       });
@@ -92,15 +93,15 @@ void main() {
         await pumpCard(tester, testCase.widget);
 
         expect(
-          tester.widget<Switch>(find.byType(Switch)).value,
+          tester.widget<prism.Switch>(find.byType(prism.Switch)).value,
           testCase.initial,
         );
 
-        await tester.tap(find.byType(Switch));
+        await tester.tap(find.byType(prism.Switch));
         await tester.pumpAndSettle();
 
         expect(
-          tester.widget<Switch>(find.byType(Switch)).value,
+          tester.widget<prism.Switch>(find.byType(prism.Switch)).value,
           !testCase.initial,
         );
       });
@@ -108,14 +109,14 @@ void main() {
   });
 
   testWidgets('the three cards stay visually interchangeable', (tester) async {
-    final switches = <Switch>[];
+    final sizes = <Size>[];
     for (final testCase in _cardCases) {
       await pumpCard(tester, testCase.widget);
-      switches.add(tester.widget<Switch>(find.byType(Switch)));
+      sizes.add(tester.getSize(find.byType(prism.Switch)));
     }
 
     expect(
-      switches.map((item) => item.materialTapTargetSize).toSet(),
+      sizes.toSet(),
       hasLength(1),
       reason:
           'These cards render side by side on the dashboard. One of them '

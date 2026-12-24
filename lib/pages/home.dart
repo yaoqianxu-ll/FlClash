@@ -3,12 +3,18 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/app_manager.dart';
 import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
+import 'package:prism_ui/prism_ui.dart' as prism hide BuildContextExtension;
 
 typedef OnSelected = void Function(int index);
+
+extension _PrismColors on BuildContext {
+  PrismColorScheme get prismColorScheme => prism.Theme.of(this).colorScheme;
+}
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -121,55 +127,119 @@ class _HomeShell extends ConsumerWidget {
     final state = ref.watch(navigationStateProvider);
     final isMobile = state.viewMode == ViewMode.mobile;
     final navigationItems = state.navigationItems;
-    return Material(
-      color: context.colorScheme.surface,
+    final floating = ref.watch(
+      appSettingProvider.select((state) => state.floatingNavigationBar),
+    );
+    final showsDock = isMobile && floating;
+    return prism.Surface(
+      color: prism.SurfaceLevel.page.colorOf(context.prismColorScheme),
       child: Column(
         children: [
-          Flexible(
-            flex: 1,
-            child: FocusTraversalGroup(
-              policy: PageTraversalPolicy(),
-              child: MediaQuery.removePadding(
-                removeTop: false,
-                removeBottom: isMobile,
-                removeLeft: isMobile,
-                removeRight: isMobile,
-                context: context,
-                child: child,
-              ),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: FocusTraversalGroup(
+                    policy: PageTraversalPolicy(),
+                    child: prism.BottomInsetScope(
+                      inset: showsDock
+                          ? prism.NavigationDock.insetOf(context)
+                          : 0,
+                      child: _BodyPadding(hasBottomBar: isMobile, child: child),
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  start: 0,
+                  end: 0,
+                  bottom: 0,
+                  child: AnimatedVisibility.bottomNavigation(
+                    visible: showsDock,
+                    child: prism.BarItemPresence.held(
+                      child: _NavigationPadding(
+                        child: prism.NavigationDock(
+                          destinations: [
+                            for (final item in navigationItems)
+                              prism.NavigationDockDestination(
+                                glyph: item.glyph ?? AppGlyphs.dashboard,
+                                label: item.label.label,
+                              ),
+                          ],
+                          selectedIndex: state.currentIndex,
+                          onSelected: (index) {
+                            onDestinationSelected(navigationItems[index].label);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           AnimatedVisibility.bottomNavigation(
-            visible: isMobile,
-            child: MediaQuery.removePadding(
-              removeTop: true,
-              removeBottom: false,
-              removeLeft: true,
-              removeRight: true,
-              context: context,
-              child: NavigationBarTheme(
-                data: _NavigationBarDefaultsM3(context),
-                child: NavigationBar(
-                  destinations: [
-                    for (final item in navigationItems)
-                      NavigationDestination(
-                        icon: NavDestinationAnchor(
-                          label: item.label,
-                          child: AnimatedIconTheme(child: item.icon),
+            visible: isMobile && !floating,
+            child: _NavigationPadding(
+              child: prism.NavigationBar(
+                destinations: [
+                  for (final (index, item) in navigationItems.indexed)
+                    prism.NavigationDestination(
+                      icon: NavDestinationAnchor(
+                        label: item.label,
+                        child: AnimatedGlyph(
+                          glyph: item.glyph ?? AppGlyphs.dashboard,
+                          filled: index == state.currentIndex,
                         ),
-                        label: item.label.label,
                       ),
-                  ],
-                  onDestinationSelected: (index) {
-                    onDestinationSelected(navigationItems[index].label);
-                  },
-                  selectedIndex: state.currentIndex,
-                ),
+                      label: item.label.label,
+                    ),
+                ],
+                selectedIndex: state.currentIndex,
+                onDestinationSelected: (index) {
+                  onDestinationSelected(navigationItems[index].label);
+                },
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BodyPadding extends StatelessWidget {
+  const _BodyPadding({required this.hasBottomBar, required this.child});
+
+  final bool hasBottomBar;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.removePadding(
+      removeTop: false,
+      removeBottom: hasBottomBar,
+      removeLeft: hasBottomBar,
+      removeRight: hasBottomBar,
+      context: context,
+      child: child,
+    );
+  }
+}
+
+class _NavigationPadding extends StatelessWidget {
+  const _NavigationPadding({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.removePadding(
+      removeTop: true,
+      removeBottom: false,
+      removeLeft: true,
+      removeRight: true,
+      context: context,
+      child: child,
     );
   }
 }
@@ -441,67 +511,6 @@ class _HomePageViewState extends ConsumerState<_HomePageView> {
         return widget.pageBuilder(context, index);
       },
     );
-  }
-}
-
-class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
-  _NavigationBarDefaultsM3(this.context)
-    : super(
-        height: 80.0,
-        elevation: 3.0,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      );
-
-  final BuildContext context;
-  late final ColorScheme _colors = Theme.of(context).colorScheme;
-  late final TextTheme _textTheme = Theme.of(context).textTheme;
-
-  @override
-  Color? get backgroundColor => _colors.surfaceContainer;
-
-  @override
-  Color? get shadowColor => Colors.transparent;
-
-  @override
-  Color? get surfaceTintColor => Colors.transparent;
-
-  @override
-  WidgetStateProperty<IconThemeData?>? get iconTheme {
-    return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-      return IconThemeData(
-        size: 24.0,
-        fill: states.contains(WidgetState.selected) ? 1.0 : 0.0,
-        opticalSize: 24.0,
-        color: states.contains(WidgetState.disabled)
-            ? _colors.onSurfaceVariant.opacity38
-            : states.contains(WidgetState.selected)
-            ? _colors.onSecondaryContainer
-            : _colors.onSurfaceVariant,
-      );
-    });
-  }
-
-  @override
-  Color? get indicatorColor => _colors.secondaryContainer;
-
-  @override
-  ShapeBorder? get indicatorShape => AppShape.full;
-
-  @override
-  WidgetStateProperty<TextStyle?>? get labelTextStyle {
-    return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-      final isSelected = states.contains(WidgetState.selected);
-      final TextStyle style = _textTheme.labelMedium!;
-      return style.copyWith(
-        overflow: TextOverflow.ellipsis,
-        fontWeight: isSelected ? FontWeight.w600 : style.fontWeight,
-        color: states.contains(WidgetState.disabled)
-            ? _colors.onSurfaceVariant.opacity38
-            : isSelected
-            ? _colors.onSurface
-            : _colors.onSurfaceVariant,
-      );
-    });
   }
 }
 

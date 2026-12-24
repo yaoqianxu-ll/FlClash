@@ -1,17 +1,33 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt;
 import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart'
+    hide IconButtonData, AppBarSearchState;
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/null_status_illustration.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/views/networking/easytier.dart';
+import 'package:fl_clash/views/networking/prism_record.dart';
 import 'package:fl_clash/views/networking/tailscale.dart';
 import 'package:fl_clash/views/networking/zerotier.dart';
-import 'package:fl_clash/views/networking/easytier.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/widgets/active_polling.dart';
+import 'package:fl_clash/widgets/inherited.dart';
+import 'package:fl_clash/widgets/loading.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart' show RefreshIndicator;
+import 'package:prism_ui/prism_ui.dart'
+    hide commonDuration, NextClampingScrollPhysics, PageActivityScope;
 
 typedef _NetworkingProxy = ({String name, String type});
 
@@ -349,7 +365,7 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
       await _loadDetails([proxy], force: true);
     } catch (error) {
       if (mounted) {
-        context.showSnackBar(error.toString());
+        prismShowError(context, error.toString());
       }
     } finally {
       if (mounted) {
@@ -374,7 +390,7 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
       await _loadDetails([proxy], force: true);
     } catch (error) {
       if (mounted) {
-        context.showSnackBar(error.toString());
+        prismShowError(context, error.toString());
       }
     } finally {
       if (mounted) {
@@ -386,7 +402,7 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
   }
 
   String _stateLabel(BuildContext context, OverlayNetworkStatus status) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     return switch (status.state) {
       OverlayNetworkState.uninitialized => appLocalizations.uninitialized,
       OverlayNetworkState.starting => appLocalizations.connecting,
@@ -419,9 +435,11 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
       return null;
     }
     final label = _stateLabel(context, status);
-    return DecorationListItem(
-      invalid: true,
-      leading: Icon(Symbols.error_outline, color: context.colorScheme.error),
+    return ListItem(
+      leading: GlyphIcon(
+        AppGlyphs.error,
+        color: context.colorScheme.error,
+      ),
       title: Text(label),
       subtitle: status.error == label ? null : Text(status.error),
     );
@@ -440,17 +458,15 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
     final error = _requestErrors[key];
     if (error != null) {
       return [
-        generateSectionV3(
-          isFirst: true,
+        generateSection(
           items: [
-            DecorationListItem(
-              invalid: true,
-              leading: Icon(
-                Symbols.error_outline,
+            ListItem(
+              leading: GlyphIcon(
+                AppGlyphs.error,
                 color: context.colorScheme.error,
               ),
               title: Text(
-                userFacingErrorMessage(error, context.appLocalizations),
+                userFacingErrorMessage(error, currentAppLocalizations),
               ),
             ),
           ],
@@ -467,28 +483,28 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
               OverlayNetworkState.uninitialized,
               OverlayNetworkState.stopped,
             }.contains(status.state)
-        ? DecorationListItem(
-            leading: const Icon(Symbols.power_settings_new),
-            title: Text(_stateLabel(context, status)),
-            trailing: FilledButton.tonalIcon(
-              onPressed: _activating.contains(key)
-                  ? null
-                  : () => _activateNetwork(proxy),
-              icon: _activating.contains(key)
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CommonCircleLoading(),
-                    )
-                  : const Icon(Symbols.play_arrow),
-              label: Text(context.appLocalizations.initialize),
+        ? ListItem(
+            leading: GlyphIcon(
+              AppGlyphs.power,
+              color: context.colorScheme.onSurfaceVariant,
             ),
+            title: Text(_stateLabel(context, status)),
+            trailing: _activating.contains(key)
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CommonCircleLoading(),
+                  )
+                : TonalButton(
+                    label: currentAppLocalizations.initialize,
+                    glyph: AppGlyphs.playPause(0),
+                    onPressed: () => _activateNetwork(proxy),
+                  ),
           )
         : null;
     if (status?.state == OverlayNetworkState.uninitialized &&
         activationItem != null) {
       return [
-        generateSectionV3(isFirst: true, items: [activationItem]),
+        generateSection(items: [activationItem]),
       ];
     }
     final tailscaleDetails = status?.tailscaleDetails;
@@ -533,10 +549,7 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
     return statusErrorItem == null && activationItem == null
         ? const []
         : [
-            generateSectionV3(
-              isFirst: true,
-              items: [?statusErrorItem, ?activationItem],
-            ),
+            generateSection(items: [?statusErrorItem, ?activationItem]),
           ];
   }
 
@@ -544,54 +557,71 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
     final key = _key(proxy);
     final status = _statuses[key];
     final error = _requestErrors[key];
+    final expanded = _expanded.contains(key);
     final protocol = switch (_kind(proxy)) {
       OverlayNetworkKind.tailscale => 'Tailscale',
       OverlayNetworkKind.zerotier => 'ZeroTier',
       OverlayNetworkKind.easytier => 'EasyTier',
     };
     final summary = status == null ? null : _summary(context, status);
-    return ExpansionTile(
+    return Column(
       key: PageStorageKey('$key\u0000$_expansionGeneration'),
-      initiallyExpanded: _expanded.contains(key),
-      shape: const Border(),
-      expansionAnimationStyle: AnimationStyle(
-        duration: context.motionDuration(midDuration),
-        curve: Easing.standardDecelerate,
-        reverseCurve: Easing.standardAccelerate,
-      ),
-      onExpansionChanged: (expanded) {
-        setState(() {
-          if (expanded) {
-            _expanded.add(key);
-          } else {
-            _expanded.remove(key);
-          }
-        });
-        if (expanded) {
-          startPolling();
-          _loadDetails([proxy]);
-        } else {
-          if (_expanded.isEmpty) {
-            stopPolling();
-          }
-        }
-      },
-      leading: error != null || status?.state == OverlayNetworkState.error
-          ? Icon(Symbols.error_outline, color: context.colorScheme.error)
-          : SvgPicture.asset(
-              'assets/images/networking/${proxy.type}.svg',
-              key: ValueKey('networking-${proxy.type}-icon'),
-              width: 24,
-              height: 24,
-              colorFilter: ColorFilter.mode(
-                context.colorScheme.primary,
-                BlendMode.srcIn,
-              ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListItem(
+          leading: error != null || status?.state == OverlayNetworkState.error
+              ? GlyphIcon(
+                  AppGlyphs.error,
+                  color: context.colorScheme.error,
+                )
+              : SvgPicture.asset(
+                  'assets/images/networking/${proxy.type}.svg',
+                  key: ValueKey('networking-${proxy.type}-icon'),
+                  width: 24,
+                  height: 24,
+                  colorFilter: ColorFilter.mode(
+                    context.colorScheme.primary,
+                    BlendMode.srcIn,
+                  ),
+                ),
+          title: Text(
+            proxy.name,
+            style: AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .copyWith(color: context.colorScheme.onSurface),
+          ),
+          subtitle: Text([protocol, ?summary].join(' · ')),
+          trailing: GlyphIcon(
+            expanded ? AppGlyphs.chevronDown : AppGlyphs.chevronForward,
+            color: context.colorScheme.onSurfaceVariant,
+          ),
+          onTap: () {
+            setState(() {
+              if (expanded) {
+                _expanded.remove(key);
+              } else {
+                _expanded.add(key);
+              }
+            });
+            if (expanded) {
+              if (_expanded.isEmpty) {
+                stopPolling();
+              }
+            } else {
+              startPolling();
+              _loadDetails([proxy]);
+            }
+          },
+        ),
+        if (expanded)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _proxyChildren(context, proxy),
             ),
-      title: Text(proxy.name, style: context.textTheme.bodyLarge?.toSoftBold),
-      subtitle: Text([protocol, ?summary].join(' · ')),
-      childrenPadding: sectionPagePadding.copyWith(top: 8, bottom: 8),
-      children: _proxyChildren(context, proxy),
+          ),
+      ],
     );
   }
 
@@ -599,13 +629,16 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
     return NullStatusSwitcher(
       isEmpty: proxies.isEmpty,
       nullStatus: NullStatus(
-        label: context.appLocalizations.networkingNoOutbounds,
+        label: currentAppLocalizations.networkingNoOutbounds,
         illustration: NullStatusIllustration.connections,
       ),
       child: RefreshIndicator(
         onRefresh: _refreshStatuses,
         child: ListView.builder(
-          padding: EdgeInsets.only(bottom: 16 + BottomInsetScope.of(context)),
+          padding: context.listInsets.page(
+            top: context.contentTopPadding,
+            bottom: 16 + context.bottomInset,
+          ),
           itemCount: proxies.length,
           itemBuilder: (_, index) => _buildProxy(context, proxies[index]),
         ),
@@ -615,7 +648,7 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final proxies = _configuredProxies(ref.watch(groupsProvider));
     if (_pageActive &&
         proxies.any(
@@ -627,21 +660,23 @@ class _NetworkingViewState extends ConsumerState<NetworkingView>
     final allCollapsed = proxies.every(
       (proxy) => !_expanded.contains(_key(proxy)),
     );
-    return CommonScaffold(
-      title: appLocalizations.networking,
-      actions: [
-        if (proxies.isNotEmpty)
-          IconButton(
-            tooltip: allCollapsed
-                ? appLocalizations.expand
-                : appLocalizations.collapse,
-            onPressed: () => _toggleAll(proxies),
-            icon: Icon(
-              allCollapsed ? Symbols.unfold_more : Symbols.unfold_less,
+    return PrismPageScope(
+      child: Scaffold(
+        title: appLocalizations.networking,
+        iconActions: [
+          if (proxies.isNotEmpty)
+            IconButtonData(
+              glyph: allCollapsed
+                  ? AppGlyphs.chevronDown
+                  : AppGlyphs.chevronUp,
+              tooltip: allCollapsed
+                  ? appLocalizations.expand
+                  : appLocalizations.collapse,
+              onPressed: () => _toggleAll(proxies),
             ),
-          ),
-      ],
-      body: _buildBody(context, proxies),
+        ],
+        body: _buildBody(context, proxies),
+      ),
     );
   }
 }

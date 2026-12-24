@@ -5,21 +5,32 @@ import 'package:fl_clash/common/color.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/manager/status_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/networking/networking.dart';
 import 'package:fl_clash/widgets/inherited.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
 class _Core extends Mock implements CoreHandlerInterface {}
+
+Finder _glyph(Glyph glyph) => find.byWidgetPredicate(
+  (widget) => widget is GlyphIcon && widget.glyph == glyph,
+  description: 'GlyphIcon',
+);
+
+Finder _initializeButton() =>
+    find.byWidgetPredicate((widget) => widget is prism.TonalButton);
 
 void main() {
   setUpAll(() {
@@ -151,6 +162,8 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
+          // A prism page reports failures through the status manager above it.
+          homeBuilder: (child) => StatusManager(child: child),
           child: ValueListenableBuilder<bool>(
             valueListenable: active,
             builder: (context, isActive, child) =>
@@ -161,7 +174,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ExpansionTile), findsNWidgets(3));
+    // Each overlay network is one prism ListItem row that expands in place,
+    // where Material's ExpansionTile used to hold the three of them.
+    expect(find.byType(ListItem), findsNWidgets(3));
     expect(
       find.byKey(const ValueKey('networking-easytier-icon')),
       findsOneWidget,
@@ -178,17 +193,16 @@ void main() {
     await tester.pumpAndSettle();
     verifyNever(() => core.activateOverlayNetwork(any(), any()));
     expect(requests.last.targets.single.kind, OverlayNetworkKind.easytier);
-    final button = find.descendant(
-      of: find.byType(FilledButton),
-      matching: find.widgetWithText(FilledButton, 'Initialize'),
-    );
+    final button = _initializeButton();
+    expect(find.text('Initialize'), findsOneWidget);
     await tester.tap(button);
     await tester.pump();
-    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    // While the activation is in flight the row swaps the button for a spinner.
+    expect(button, findsNothing);
     activation!.completeError(StateError('activation failed'));
     await tester.pumpAndSettle();
     expect(find.textContaining('activation failed'), findsOneWidget);
-    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    expect(tester.widget<prism.TonalButton>(button).onPressed, isNotNull);
     await tester.tap(button);
     await tester.pump();
     connected = true;
@@ -231,7 +245,7 @@ void main() {
       tester.getTopLeft(find.text('a-peer')).dy,
       lessThan(tester.getTopLeft(find.text('z-peer')).dy),
     );
-    expect(find.byIcon(Symbols.bolt), findsNothing);
+    expect(_glyph(AppGlyphs.bolt), findsNothing);
     expect(find.text('23 ms'), findsOneWidget);
     expect(find.text('Relayed'), findsOneWidget);
     expect(find.text('10.1.0.3 · Relayed · Public server'), findsOneWidget);

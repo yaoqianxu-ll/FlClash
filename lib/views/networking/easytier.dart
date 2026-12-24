@@ -1,8 +1,18 @@
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt,
+        commonDuration;
+import 'package:fl_clash/common/num.dart' as fork_num;
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/widgets/details_dialog.dart';
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 List<Widget> buildEasyTierChildren({
   required BuildContext context,
@@ -11,7 +21,7 @@ List<Widget> buildEasyTierChildren({
   required Widget? statusErrorItem,
   required Widget? activationItem,
 }) {
-  final l10n = context.appLocalizations;
+  final l10n = currentAppLocalizations;
   final networkTitle = status.networkName.isEmpty
       ? l10n.network
       : status.networkName;
@@ -44,15 +54,14 @@ List<Widget> buildEasyTierChildren({
       return name != 0 ? name : a.ipv4.compareTo(b.ipv4);
     });
   return [
-    generateSectionV3(
-      isFirst: true,
+    generateSection(
       items: [
         ?statusErrorItem,
         ?activationItem,
-        DecorationListItem(
-          leading: const Icon(Symbols.hub),
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.nodeGroup),
           title: Text(networkTitle),
-          onPressed: networkItems.isEmpty
+          onTap: networkItems.isEmpty
               ? null
               : () {
                   dialogs.showCommonDialog(
@@ -65,7 +74,7 @@ List<Widget> buildEasyTierChildren({
         ),
       ],
     ),
-    generateSectionV3(
+    generateSection(
       title: l10n.nodes,
       items: [
         _EasyTierNodeItem(node: details.local, local: true),
@@ -83,7 +92,7 @@ class _EasyTierNodeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
     final title = node.hostname.isNotEmpty
         ? node.hostname
         : node.ipv4.isNotEmpty
@@ -202,13 +211,13 @@ class _EasyTierNodeItem extends StatelessWidget {
         if (conn.rxBytes != null)
           (
             name: l10n.downloadTraffic,
-            value: conn.rxBytes!.traffic.show,
+            value: fork_num.NumExt(conn.rxBytes!).traffic.show,
             copyable: false,
           ),
         if (conn.txBytes != null)
           (
             name: l10n.uploadTraffic,
-            value: conn.txBytes!.traffic.show,
+            value: fork_num.NumExt(conn.txBytes!).traffic.show,
             copyable: false,
           ),
         if (conn.rxPackets != null)
@@ -230,40 +239,40 @@ class _EasyTierNodeItem extends StatelessWidget {
       if (!local && connectionType.isNotEmpty) connectionType,
       if (node.isPublicServer) l10n.easyTierPublicServer,
     ].join(' · ');
-    return DecorationListItem(
-      leading: Icon(
+    return ListItem(
+      leading: GlyphIcon(
         local
-            ? Symbols.devices
+            ? AppGlyphs.devices
             : node.isPublicServer
-            ? Symbols.public
-            : Symbols.device_hub,
+            ? AppGlyphs.layers
+            : AppGlyphs.nodeGroup,
       ),
       title: Text(title),
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       trailing: local
           ? Text(
               l10n.local,
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: context.colorScheme.secondary,
-              ),
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: context.colorScheme.secondary),
             )
           : node.connectionType == 'relayed'
           ? Text(
               l10n.relayed,
-              style: context.textTheme.bodyMedium?.copyWith(
+              style: AppTextStyle.subheadline.of(context).copyWith(
                 color: context.colorScheme.onSurfaceVariant,
               ),
             )
           : latencyMs > 0
           ? Text(
               '$latencyMs ms',
-              style: context.textTheme.bodyMedium?.copyWith(
+              style: AppTextStyle.subheadline.of(context).copyWith(
                 color: getDelayColor(latencyMs),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             )
           : null,
-      onPressed: items.isEmpty
+      onTap: items.isEmpty
           ? null
           : () {
               dialogs.showCommonDialog(

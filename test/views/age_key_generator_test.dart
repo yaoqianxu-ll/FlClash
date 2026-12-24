@@ -4,6 +4,7 @@ import 'package:fl_clash/views/profiles/age_key_generator.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -68,7 +69,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+      tester
+          .widget<prism.TextField>(find.byType(prism.TextField).first)
+          .controller
+          ?.text,
       'AGE-SECRET-KEY-1EXAMPLE',
     );
     expect(tester.takeException(), null);

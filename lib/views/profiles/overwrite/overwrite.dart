@@ -1,13 +1,18 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, BuildContextExtension, ColorExtension, AppCorner,
+        TextStyleExtension;
+import 'package:fl_clash/enum/enum.dart' hide ItemPosition;
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/profile_id.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:fl_clash/views/profiles/preview.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, commonDuration;
 
 import 'custom/custom.dart';
 import 'script.dart';
@@ -44,28 +49,24 @@ class _OverwriteViewState extends ConsumerState<OverwriteView> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return ProfileIdProvider(
-      profileId: widget.profileId,
-      child: CommonScaffold(
-        title: appLocalizations.override,
-        actions: [
-          CommonMinFilledButtonTheme(
-            child: FilledButton(
-              onPressed: _handlePreview,
-              child: Text(appLocalizations.preview),
-            ),
+    final appLocalizations = currentAppLocalizations;
+    return PrismPageScope(
+      child: ProfileIdProvider(
+        profileId: widget.profileId,
+        child: Scaffold(
+          title: appLocalizations.override,
+          primaryAction: IconButtonData(
+            glyph: AppGlyphs.eye,
+            tooltip: appLocalizations.preview,
+            onPressed: _handlePreview,
           ),
-          const SizedBox(width: 8),
-        ],
-        body: ScrollConfiguration(
-          behavior: const ShowBarScrollBehavior(),
-          child: CustomScrollView(
+          body: CustomScrollView(
             slivers: [
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
               const _Title(),
               const _Content(),
               SliverToBoxAdapter(
-                child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+                child: SizedBox(height: 16 + context.bottomInset),
               ),
             ],
           ),
@@ -86,25 +87,17 @@ class _Title extends ConsumerWidget {
 
   String _getTitle(BuildContext context, OverwriteType type) {
     return switch (type) {
-      OverwriteType.standard => context.appLocalizations.standard,
-      OverwriteType.script => context.appLocalizations.script,
-      OverwriteType.custom => context.appLocalizations.overwriteTypeCustom,
-    };
-  }
-
-  IconData _getIcon(OverwriteType type) {
-    return switch (type) {
-      OverwriteType.standard => Symbols.stars,
-      OverwriteType.script => Symbols.code_xml,
-      OverwriteType.custom => Symbols.dashboard_customize,
+      OverwriteType.standard => currentAppLocalizations.standard,
+      OverwriteType.script => currentAppLocalizations.script,
+      OverwriteType.custom => currentAppLocalizations.overwriteTypeCustom,
     };
   }
 
   String _getDesc(BuildContext context, OverwriteType type) {
     return switch (type) {
-      OverwriteType.standard => context.appLocalizations.standardModeDesc,
-      OverwriteType.script => context.appLocalizations.scriptModeDesc,
-      OverwriteType.custom => context.appLocalizations.overwriteTypeCustomDesc,
+      OverwriteType.standard => currentAppLocalizations.standardModeDesc,
+      OverwriteType.script => currentAppLocalizations.scriptModeDesc,
+      OverwriteType.custom => currentAppLocalizations.overwriteTypeCustomDesc,
     };
   }
 
@@ -116,37 +109,38 @@ class _Title extends ConsumerWidget {
 
   @override
   Widget build(context, ref) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final profileId = ProfileIdProvider.of(context)!.profileId;
     final overwriteType = ref.watch(overwriteTypeProvider(profileId));
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InfoHeader(info: Info(label: appLocalizations.overrideMode)),
+          InfoHeader(
+            info: Info(
+              label: appLocalizations.overrideMode,
+              glyph: AppGlyphs.layers,
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: ConnectedButtonGroup<OverwriteType>(
-              items: [
+            padding: context.listInsets.page(top: infoSectionContentGap),
+            child: SegmentedControl<OverwriteType>(
+              segments: [
                 for (final type in OverwriteType.values)
-                  ConnectedButtonGroupItem(
-                    value: type,
-                    label: _getTitle(context, type),
-                    icon: _getIcon(type),
-                  ),
+                  (type, _getTitle(context, type)),
               ],
-              selected: overwriteType,
-              onSelected: (type) => _handleChangeType(ref, profileId, type),
+              value: overwriteType,
+              onChanged: (type) => _handleChangeType(ref, profileId, type),
             ),
           ),
           const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: context.listInsets.page(),
             child: Text(
               _getDesc(context, overwriteType),
-              style: context.textTheme.bodySmall?.copyWith(
-                color: context.colorScheme.onSurfaceVariant.opacity80,
-              ),
+              style: AppTextStyle.footnote
+                  .of(context)
+                  .copyWith(color: context.colorScheme.onSurfaceVariant),
             ),
           ),
         ],

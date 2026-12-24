@@ -5,6 +5,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/config/advanced.dart';
+import 'package:fl_clash/views/config/config_dialog_kit.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/theme.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -58,6 +60,7 @@ void main() {
         child: const TestApp(child: GeneralView()),
       ),
     );
+    await tester.pump();
 
     await _scrollTo(tester, 'Auto close connections');
     expect(find.text('Auto close connections'), findsOneWidget);
@@ -82,6 +85,7 @@ void main() {
         child: const TestApp(child: GeneralView()),
       ),
     );
+    await tester.pump();
 
     await _scrollTo(tester, 'Close connections prompt');
     expect(find.text('Close connections prompt'), findsOneWidget);
@@ -111,23 +115,24 @@ void main() {
           child: const TestApp(child: GeneralView()),
         ),
       );
+      await tester.pump();
       await _scrollTo(tester, 'UI info update interval');
       await tester.tap(find.text('UI info update interval'));
       await tester.pumpAndSettle();
 
       expect(
         find.descendant(
-          of: find.byType(Form),
+          of: find.byType(prism.AlertDialog),
           matching: find.byType(AnimatedSize),
         ),
         findsOneWidget,
       );
-      final fields = find.byType(TextFormField);
+      final fields = find.byType(ConfigDialogField);
       await tester.enterText(fields.first, '7');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
-      expect(find.byType(TextFormField), findsNothing);
+      expect(find.byType(ConfigDialogField), findsNothing);
       expect(container.read(appSettingProvider).foregroundTickerInterval, 7);
     },
   );
@@ -153,6 +158,7 @@ void main() {
         child: const TestApp(child: ThemeView()),
       ),
     );
+    await tester.pump();
 
     await _scrollTo(tester, 'TV mode');
     expect(find.text('TV mode'), findsOneWidget);
@@ -168,6 +174,7 @@ void main() {
         child: const TestApp(child: ThemeView()),
       ),
     );
+    await tester.pump();
     expect(find.text('TV mode'), findsNothing);
     expect(system.isTV, isTrue);
   });
@@ -188,6 +195,7 @@ void main() {
         child: const TestApp(child: GeneralView()),
       ),
     );
+    await tester.pump();
 
     final labels = <String>[
       'Startup and background',
@@ -276,6 +284,7 @@ void main() {
         child: const TestApp(child: AdvancedConfigView()),
       ),
     );
+    await tester.pump();
     expect(find.text('Network'), findsOneWidget);
     expect(find.text('DNS'), findsOneWidget);
     expect(find.text('Added rules'), findsOneWidget);
@@ -288,6 +297,7 @@ void main() {
         child: const TestApp(child: ThemeView()),
       ),
     );
+    await tester.pump();
     await _scrollTo(tester, 'Tab animation');
     expect(find.text('Tab animation'), findsOneWidget);
     expect(find.byIcon(Symbols.animation), findsOneWidget);

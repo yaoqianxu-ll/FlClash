@@ -10,13 +10,22 @@ import 'package:fl_clash/views/config/on_demand.dart';
 import 'package:fl_clash/views/profiles/overwrite/custom/widgets.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wifi_ssid/wifi_ssid.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
+
+/// A header action, which the kit draws as a glyth button tooltipped [label].
+Finder _action(String label) => find.byWidgetPredicate(
+  (widget) => widget is prism.Tooltip && widget.message == label,
+);
+
+final _deleteAction = _action('Delete');
+final _addAction = _action('Add');
+final _selectAllAction = _action('Select all');
 
 class _TestExcludeSSIDs extends ExcludeSSIDs {
   _TestExcludeSSIDs(this._initial);
@@ -110,9 +119,9 @@ void main() {
     await pumpView(tester);
 
     expect(find.text('SSIDs are empty'), findsOneWidget);
-    expect(find.text('Add'), findsOneWidget);
-    expect(find.text('Select all'), findsNothing);
-    expect(find.byIcon(Symbols.delete), findsNothing);
+    expect(_addAction, findsOneWidget);
+    expect(_selectAllAction, findsNothing);
+    expect(_deleteAction, findsNothing);
   });
 
   testWidgets('every excluded SSID is rendered', (tester) async {
@@ -127,14 +136,14 @@ void main() {
     tester,
   ) async {
     await pumpView(tester, ssids: ['Home', 'Office']);
-    expect(find.byIcon(Symbols.delete), findsNothing);
+    expect(_deleteAction, findsNothing);
 
     await tester.tap(find.byType(CommonCheckBox).first);
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Symbols.delete), findsOneWidget);
-    expect(find.text('Select all'), findsOneWidget);
-    expect(find.text('Add'), findsNothing);
+    expect(_deleteAction, findsOneWidget);
+    expect(_selectAllAction, findsOneWidget);
+    expect(_addAction, findsNothing);
   });
 
   testWidgets('select all takes every SSID, and pressing it again clears', (
@@ -144,13 +153,13 @@ void main() {
     await tester.tap(find.byType(CommonCheckBox).first);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Select all'));
+    await tester.tap(_selectAllAction);
     await tester.pumpAndSettle();
     expect(container.read(itemsProvider(_viewKey(tester))), {'Home', 'Office'});
 
-    await tester.tap(find.text('Select all'));
+    await tester.tap(_selectAllAction);
     await tester.pumpAndSettle();
-    expect(find.text('Add'), findsOneWidget, reason: 'selection was cleared');
+    expect(_addAction, findsOneWidget, reason: 'selection was cleared');
   });
 
   testWidgets('deleting removes the selected SSIDs and clears the selection', (
@@ -160,12 +169,12 @@ void main() {
     await tester.tap(find.byType(CommonCheckBox).first);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Symbols.delete));
+    await tester.tap(_deleteAction);
     await tester.pumpAndSettle();
 
     expect(container.read(excludeSSIDsProvider), ['Office']);
     expect(find.text('Home'), findsNothing);
-    expect(find.text('Add'), findsOneWidget, reason: 'selection was cleared');
+    expect(_addAction, findsOneWidget, reason: 'selection was cleared');
   });
 
   testWidgets('the location prerequisite reflects a denied permission', (

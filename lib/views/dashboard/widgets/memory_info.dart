@@ -1,17 +1,21 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/active_polling.dart';
+import 'package:fl_clash/widgets/donut_chart.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' hide commonDuration;
 
+import '../prism_cards.dart';
 import 'dashboard_action_card.dart';
 
 class MemoryInfo extends ConsumerStatefulWidget {
@@ -77,7 +81,7 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
   }
 
   void _showDetails() {
-    dialogs.showCommonDialog<void>(
+    showFloatingDialog<void>(
       context: context,
       child: _MemoryDetails(
         memory: _memoryStateNotifier,
@@ -95,7 +99,7 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final titleColor = context.colorScheme.onSurfaceVariant;
     return SizedBox(
       height: getWidgetHeight(1),
@@ -105,32 +109,30 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
           onPressed: () {
             _core.requestGc();
           },
-          leading: Icon(Symbols.memory, color: titleColor),
+          leading: GlyphIcon(AppGlyphs.memory, size: 20, color: titleColor),
           title: appLocalizations.memoryInfo,
-          actionIcon: Symbols.info,
+          actionGlyph: AppGlyphs.info,
           actionTooltip: appLocalizations.details(appLocalizations.memoryInfo),
           onActionPressed: _showDetails,
-          child: Container(
-            padding: baseInfoEdgeInsets.copyWith(top: 0),
-            child: SizedBox(
-              height: globalState.measure.bodyMediumHeight + 2,
-              child: ValueListenableBuilder(
-                valueListenable: _memoryStateNotifier,
-                builder: (_, memory, _) {
-                  return FadeThroughBox(
+          child: SizedBox(
+            height: 24,
+            child: ValueListenableBuilder(
+              valueListenable: _memoryStateNotifier,
+              builder: (_, memory, _) {
+                return FadeThroughBox(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
                     child: TooltipText(
                       text: Text(
                         _formatMemory(memory.data?.total ?? 0),
-                        style: context.textTheme.bodyMedium?.toLight.adjustSize(
-                          1,
-                        ),
+                        style: dashboardCardValueOf(context),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -169,23 +171,17 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.appLocalizations;
-    return CommonDialog(
+    final l10n = currentAppLocalizations;
+    return AlertDialog(
       title: l10n.memoryInfo,
-      maxWidth: 320,
       actions: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton(
-              onPressed: _clearing ? null : _clear,
-              child: Text(l10n.memoryCleanup),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.confirm),
-            ),
-          ],
+        TextButton(
+          onPressed: _clearing ? null : _clear,
+          child: Text(l10n.memoryCleanup),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.confirm),
         ),
       ],
       child: ValueListenableBuilder(
@@ -197,7 +193,7 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
                 ? Text(l10n.memoryReadFailed)
                 : const SizedBox(
                     height: 80,
-                    child: Center(child: CommonCircleLoading()),
+                    child: Center(child: ActivityIndicator()),
                   );
           }
           final colors = context.colorScheme;
@@ -248,7 +244,7 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
             (
               label: l10n.memoryHeapReleased,
               value: data.heapReleased,
-              color: colors.onSurfaceVariant.opacity38,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.38),
               dashed: true,
             ),
           ];
@@ -284,14 +280,17 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
                           children: [
                             Text(
                               l10n.memoryTotal,
-                              style: context.textTheme.bodySmall,
+                              style: dashboardCardNoteOf(context),
                             ),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   _formatMemory(data.total),
-                                  style: context.textTheme.titleMedium,
+                                  style: AppTextStyle.title3.of(
+                                    context,
+                                    emphasized: true,
+                                  ),
                                 ),
                                 TweenAnimationBuilder<double>(
                                   tween: Tween(end: _showReleased ? 1 : 0),
@@ -315,15 +314,7 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
                                     excluding: !_showReleased,
                                     child: Text(
                                       ' / ${_formatMemory(data.sys)}',
-                                      style: context
-                                          .textTheme
-                                          .bodySmall
-                                          ?.toLight
-                                          .copyWith(
-                                            color: colors
-                                                .onSurfaceVariant
-                                                .opacity60,
-                                          ),
+                                      style: dashboardCardNoteOf(context),
                                     ),
                                   ),
                                 ),
@@ -338,85 +329,12 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
               ),
               const SizedBox(height: 12),
               for (final item in items)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: item.dashed ? 0 : 6),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 20,
-                        child: item.dashed
-                            ? Row(
-                                children: [
-                                  for (var i = 0; i < 3; i++) ...[
-                                    Container(
-                                      width: 4,
-                                      height: 4,
-                                      decoration: ShapeDecoration(
-                                        color: item.color,
-                                        shape: AppShape.circle,
-                                      ),
-                                    ),
-                                    if (i < 2) const SizedBox(width: 3),
-                                  ],
-                                ],
-                              )
-                            : Container(
-                                height: 8,
-                                decoration: ShapeDecoration(
-                                  color: item.color,
-                                  shape: AppShape.full,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                item.label,
-                                style: context.textTheme.bodyMedium,
-                              ),
-                            ),
-                            if (item.dashed)
-                              IconButton(
-                                tooltip: _showReleased ? l10n.hide : l10n.show,
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                style: IconButton.styleFrom(
-                                  tapTargetSize: MaterialTapTargetSize.padded,
-                                ),
-                                onPressed: () => setState(
-                                  () => _showReleased = !_showReleased,
-                                ),
-                                icon: Icon(
-                                  _showReleased
-                                      ? Symbols.visibility
-                                      : Symbols.visibility_off,
-                                  size: 18,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _formatMemory(item.value),
-                        style: context.textTheme.bodySmall,
-                      ),
-                      if (!item.dashed || _showReleased) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          '${(chartTotal == 0 ? 0 : item.value / chartTotal * 100).toStringAsFixed(1)}%',
-                          style: context.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ],
+                _MemoryLegendRow(
+                  item: item,
+                  chartTotal: chartTotal,
+                  showReleased: _showReleased,
+                  onToggleReleased: () => setState(
+                    () => _showReleased = !_showReleased,
                   ),
                 ),
               const Divider(height: 24),
@@ -437,6 +355,92 @@ class _MemoryDetailsState extends State<_MemoryDetails> {
   }
 }
 
+class _MemoryLegendRow extends StatelessWidget {
+  const _MemoryLegendRow({
+    required this.item,
+    required this.chartTotal,
+    required this.showReleased,
+    required this.onToggleReleased,
+  });
+
+  final ({String label, int value, Color color, bool dashed}) item;
+  final int chartTotal;
+  final bool showReleased;
+  final void Function() onToggleReleased;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = currentAppLocalizations;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: item.dashed ? 0 : 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: item.dashed
+                ? Row(
+                    children: [
+                      for (var i = 0; i < 3; i++) ...[
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: ShapeDecoration(
+                            color: item.color,
+                            shape: AppShape.all(AppCorner.full),
+                          ),
+                        ),
+                        if (i < 2) const SizedBox(width: 3),
+                      ],
+                    ],
+                  )
+                : Container(
+                    height: 8,
+                    decoration: ShapeDecoration(
+                      color: item.color,
+                      shape: AppShape.all(AppCorner.full),
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.subheadline.of(context),
+                  ),
+                ),
+                if (item.dashed)
+                  IconButton(
+                    tooltip: showReleased ? l10n.hide : l10n.show,
+                    onPressed: onToggleReleased,
+                    icon: GlyphIcon(
+                      showReleased ? AppGlyphs.eye : AppGlyphs.eyeOff,
+                      size: 18,
+                      color: context.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(_formatMemory(item.value), style: dashboardCardNoteOf(context)),
+          if (!item.dashed || showReleased) ...[
+            const SizedBox(width: 6),
+            Text(
+              '${(chartTotal == 0 ? 0 : item.value / chartTotal * 100).toStringAsFixed(1)}%',
+              style: dashboardCardNoteOf(context),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _MemoryStatRow extends StatelessWidget {
   const _MemoryStatRow({required this.label, required this.value});
 
@@ -449,9 +453,11 @@ class _MemoryStatRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: context.textTheme.bodyMedium)),
+          Expanded(
+            child: Text(label, style: AppTextStyle.subheadline.of(context)),
+          ),
           const SizedBox(width: 8),
-          Text(_formatMemory(value), style: context.textTheme.bodySmall),
+          Text(_formatMemory(value), style: dashboardCardNoteOf(context)),
         ],
       ),
     );

@@ -1,84 +1,59 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' hide commonDuration;
 
-class NetworkSpeed extends StatefulWidget {
+import '../prism_cards.dart';
+
+const _minSpeedScale = 8 * 1024.0;
+
+class NetworkSpeed extends StatelessWidget {
   const NetworkSpeed({super.key});
 
-  @override
-  State<NetworkSpeed> createState() => _NetworkSpeedState();
-}
-
-class _NetworkSpeedState extends State<NetworkSpeed> {
-  List<Point> _getPoints(List<Traffic> traffics) {
-    const maxLength = 30;
-    final paddingCount = maxLength - traffics.length;
-    return List.generate(maxLength, (index) {
-      final speed = index < paddingCount
-          ? 0.0
-          : traffics[index - paddingCount].speed.toDouble();
-      return Point(index.toDouble(), speed);
-    });
-  }
-
-  Traffic _getLastTraffic(List<Traffic> traffics) {
-    if (traffics.isEmpty) return const Traffic();
-    return traffics.last;
+  Traffic _lastTraffic(FixedList<Traffic> traffics) {
+    if (traffics.list.isEmpty) {
+      return const Traffic();
+    }
+    return traffics.list.last;
   }
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final color = context.colorScheme.onSurfaceVariant.opacity80;
+    final appLocalizations = currentAppLocalizations;
     return SizedBox(
       height: getWidgetHeight(2),
       child: RepaintBoundary(
-        child: CommonCard(
-          radius: AppCorner.lg,
-          onPressed: () {},
+        child: DashboardCard(
+          padding: dashboardCardPadding.copyWith(bottom: 8),
           child: Consumer(
             builder: (_, ref, _) {
-              final traffics = ref.watch(trafficsProvider).list;
+              final traffics = ref.watch(trafficsProvider);
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: baseInfoEdgeInsets.copyWith(bottom: 0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: InfoHeader(
-                            padding: EdgeInsets.zero,
-                            info: Info(
-                              label: appLocalizations.networkSpeed,
-                              iconData: Symbols.speed_sharp,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _getLastTraffic(traffics).speedText,
-                          style: context.textTheme.bodySmall?.copyWith(
-                            color: color,
-                          ),
-                        ),
-                      ],
+                  DashboardCardHeader(
+                    glyph: AppGlyphs.speed,
+                    title: appLocalizations.networkSpeed,
+                    trailing: Text(
+                      _lastTraffic(traffics).speedText,
+                      style: dashboardCardNoteOf(context),
                     ),
                   ),
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.all(
-                        16,
-                      ).copyWith(bottom: 0, left: 0, right: 0),
-                      child: LineChart(
-                        gradient: true,
-                        color: Theme.of(context).colorScheme.primary,
-                        points: _getPoints(traffics),
-                      ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: LineChart.monotone(
+                      values: [
+                        for (final traffic in traffics.list)
+                          traffic.speed.toDouble(),
+                      ],
+                      revision: traffics.revision,
+                      capacity: trafficSampleLength,
+                      minScale: _minSpeedScale,
+                      color: context.colorScheme.primary,
                     ),
                   ),
                 ],

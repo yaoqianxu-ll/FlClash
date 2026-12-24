@@ -1,11 +1,11 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/misc.dart' show ProviderListenable;
 
 import 'input.dart';
-import 'list.dart';
 
 export 'package:riverpod/misc.dart' show ProviderListenable;
 
@@ -101,16 +101,10 @@ class ConfigOptionsItem<T> extends _ConfigItem<T> {
       leading: leading,
       title: Text(title(appLocalizations)),
       subtitle: Text(subtitle?.call(appLocalizations) ?? textBuilder(value)),
-      dialogTitle: title(appLocalizations),
       options: options,
       value: value,
       textBuilder: textBuilder,
-      onChanged: (value) {
-        if (value == null) {
-          return;
-        }
-        onChanged(ref, value);
-      },
+      onChanged: (value) => onChanged(ref, value),
     );
   }
 }
@@ -216,8 +210,6 @@ class ConfigListInputItem extends _ConfigItem<List<String>> {
       leading: leading,
       title: Text(label),
       subtitle: buildSubtitle(appLocalizations),
-      blur: false,
-      maxWidth: maxWidth,
       widget: ListInputPage(
         title: label,
         items: value,
@@ -269,17 +261,14 @@ class ConfigOverrideToggleItem extends _ConfigItem<bool?> {
       ConfigOverride.enabled => appLocalizations.enabledText,
       ConfigOverride.disabled => appLocalizations.disabledText,
     };
-    final label = title(appLocalizations);
     return ListItem<ConfigOverride>.options(
       leading: leading,
-      title: Text(label),
+      title: Text(title(appLocalizations)),
       subtitle: Text(textBuilder(current)),
-      dialogTitle: label,
       options: ConfigOverride.values,
       value: current,
       textBuilder: textBuilder,
       onChanged: (next) {
-        if (next == null) return;
         onChanged(ref, switch (next) {
           ConfigOverride.follow => null,
           ConfigOverride.enabled => true,
@@ -377,8 +366,6 @@ class ConfigOverrideListItem extends _ConfigItem<List<String>?> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      blur: false,
-      maxWidth: 360,
       widget: ListInputPage(
         title: label,
         items: value ?? const [],

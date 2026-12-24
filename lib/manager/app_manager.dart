@@ -2,17 +2,15 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/manager/window_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/animated_visibility.dart';
-import 'package:fl_clash/widgets/focus.dart';
-import 'package:fl_clash/widgets/icon.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' as prism hide BuildContextExtension;
 import 'package:window_manager/window_manager.dart';
 
 class AppStateManager extends ConsumerStatefulWidget {
@@ -195,73 +193,67 @@ class AppEnvManager extends StatelessWidget {
   }
 }
 
-class _SidebarRail extends StatelessWidget {
-  const _SidebarRail({
+class _Sidebar extends ConsumerWidget {
+  const _Sidebar({
     required this.items,
     required this.currentIndex,
-    required this.showLabel,
+    required this.viewMode,
     required this.onSelected,
   });
 
   final List<NavigationItem> items;
   final int currentIndex;
-  final bool showLabel;
+  final ViewMode viewMode;
   final void Function(int index) onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    final labelStyle = context.textTheme.labelMedium!;
-    final selectedLabelStyle = labelStyle.copyWith(
-      color: context.colorScheme.onSurface,
-      fontWeight: FontWeight.w600,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showLabel = ref.watch(
+      appSettingProvider.select((state) => state.showLabel),
     );
-    final unselectedLabelStyle = labelStyle.copyWith(
-      color: context.colorScheme.onSurfaceVariant,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: NavigationRail(
-            scrollable: true,
-            backgroundColor: Colors.transparent,
-            selectedLabelTextStyle: selectedLabelStyle,
-            unselectedLabelTextStyle: unselectedLabelStyle,
-            selectedIconTheme: IconThemeData(
-              size: 24.0,
-              fill: 1.0,
-              opticalSize: 24.0,
-              color: context.colorScheme.onSecondaryContainer,
-            ),
-            unselectedIconTheme: IconThemeData(
-              size: 24.0,
-              fill: 0.0,
-              opticalSize: 24.0,
-              color: context.colorScheme.onSurfaceVariant,
-            ),
-            destinations: [
-              for (final item in items)
-                NavigationRailDestination(
-                  icon: NavDestinationAnchor(
-                    label: item.label,
-                    child: AnimatedIconTheme(child: item.icon),
-                  ),
-                  label: Text(
-                    item.label.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onDestinationSelected: onSelected,
-            extended: false,
-            selectedIndex: currentIndex,
-            labelType: showLabel
-                ? NavigationRailLabelType.all
-                : NavigationRailLabelType.none,
+    final canExpand = viewMode == ViewMode.desktop;
+    return prism.NavigationSidebar(
+      destinations: [
+        for (final item in items)
+          prism.SidebarDestination(
+            glyph: item.glyph ?? AppGlyphs.dashboard,
+            label: item.label.label,
           ),
-        ),
       ],
+      selectedIndex: currentIndex,
+      expanded: canExpand && showLabel,
+      onSelected: onSelected,
+      onToggle: canExpand
+          ? () {
+              ref
+                  .read(appSettingProvider.notifier)
+                  .update(
+                    (state) => state.copyWith(showLabel: !state.showLabel),
+                  );
+            }
+          : null,
+    );
+  }
+}
+
+class _SidePaddingRemoved extends StatelessWidget {
+  const _SidePaddingRemoved({
+    required this.left,
+    required this.right,
+    required this.child,
+  });
+
+  final bool left;
+  final bool right;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.removePadding(
+      context: context,
+      removeLeft: left,
+      removeRight: right,
+      child: child,
     );
   }
 }
@@ -276,13 +268,6 @@ class AppSidebarContainer extends ConsumerWidget {
     this.onDestinationSelected,
   });
 
-  Widget _buildBackground({
-    required BuildContext context,
-    required Widget child,
-  }) {
-    return Material(color: context.colorScheme.surface, child: child);
-  }
-
   void _updateSideBarWidth(WidgetRef ref, double contentWidth) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(sideWidthProvider.notifier).value =
@@ -294,8 +279,10 @@ class AppSidebarContainer extends ConsumerWidget {
   Future<void> _handleToPage(WidgetRef ref, PageLabel pageLabel) async {
     final focusNode = FocusManager.instance.primaryFocus;
     final preserveNavigationFocus =
-        focusNode?.context?.findAncestorWidgetOfExactType<NavigationRail>() !=
-        null;
+        focusNode?.context?.findAncestorWidgetOfExactType<
+              prism.NavigationSidebar
+            >() !=
+            null;
     final onDestinationSelected = this.onDestinationSelected;
     if (onDestinationSelected == null) {
       ref.read(currentPageLabelProvider.notifier).toPage(pageLabel);
@@ -316,60 +303,34 @@ class AppSidebarContainer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final navigationState = ref.watch(navigationStateProvider);
     final navigationItems = navigationState.navigationItems;
-    final isMobileView = navigationState.viewMode == ViewMode.mobile;
+    final viewMode = navigationState.viewMode;
     final currentIndex = navigationState.currentIndex;
-    final showLabel = ref.watch(appSettingProvider).showLabel;
-    return Container(
-      color: context.colorScheme.surface,
+    final hasSidebar = viewMode != ViewMode.mobile;
+    final isLtr = Directionality.of(context) == TextDirection.ltr;
+    final colorScheme = prism.Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: prism.SurfaceLevel.page.colorOf(colorScheme),
       child: Row(
         children: [
           AnimatedVisibility.sidebar(
-            visible: !isMobileView,
-            child: _buildBackground(
-              context: context,
-              child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (system.isMacOS) const SizedBox(height: 22),
-                    const SizedBox(height: 10),
-                    if (!system.isMacOS) ...[
-                      const ClipRect(child: AppIcon()),
-                      const SizedBox(height: 12),
-                    ],
-                    Expanded(
-                      child: ScrollConfiguration(
-                        behavior: const HiddenBarScrollBehavior(),
-                        child: _SidebarRail(
-                          items: navigationItems,
-                          currentIndex: currentIndex,
-                          showLabel: showLabel,
-                          onSelected: (index) {
-                            unawaited(
-                              _handleToPage(ref, navigationItems[index].label),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    IconButton(
-                      tooltip: context.appLocalizations.toggleLabel,
-                      onPressed: () {
-                        ref
-                            .read(appSettingProvider.notifier)
-                            .update(
-                              (state) =>
-                                  state.copyWith(showLabel: !state.showLabel),
-                            );
-                      },
-                      icon: Icon(
-                        Symbols.menu,
-                        color: context.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
+            visible: hasSidebar,
+            child: prism.Surface(
+              color: colorScheme.chromeSurface,
+              shape: BorderDirectional(
+                end: prism.Divider.createBorderSide(context),
+              ),
+              child: _SidePaddingRemoved(
+                left: !isLtr,
+                right: isLtr,
+                child: _Sidebar(
+                  items: navigationItems,
+                  currentIndex: currentIndex,
+                  viewMode: viewMode,
+                  onSelected: (index) {
+                    unawaited(
+                      _handleToPage(ref, navigationItems[index].label),
+                    );
+                  },
                 ),
               ),
             ),
@@ -380,7 +341,11 @@ class AppSidebarContainer extends ConsumerWidget {
               child: LayoutBuilder(
                 builder: (_, constraints) {
                   _updateSideBarWidth(ref, constraints.maxWidth);
-                  return child;
+                  return _SidePaddingRemoved(
+                    left: hasSidebar && isLtr,
+                    right: hasSidebar && !isLtr,
+                    child: child,
+                  );
                 },
               ),
             ),

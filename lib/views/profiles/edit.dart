@@ -1,18 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, BuildContextExtension, ColorExtension, AppCorner,
+        TextStyleExtension;
+import 'package:fl_clash/enum/enum.dart' hide ItemPosition;
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' as mui;
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, commonDuration;
+
+import 'age_key_generator.dart';
 
 class EditProfileView extends ConsumerStatefulWidget {
   final Profile profile;
@@ -36,7 +44,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   late bool _autoUpdate;
   bool _obscureAgeSecretKey = true;
   String? _rawText;
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final GlobalKey<mui.FormState> _formKey = GlobalKey<mui.FormState>();
   final _fileInfoNotifier = ValueNotifier<FileInfo?>(null);
   late SetupAction _setupAction;
   Uint8List? _fileData;
@@ -83,7 +91,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     final hasUpdate = widget.profile.url != profile.url;
     if (_fileData != null) {
       if (profile.type == ProfileType.url && _autoUpdate) {
-        final appLocalizations = context.appLocalizations;
+        final appLocalizations = currentAppLocalizations;
         final res = await dialogs.showMessage(
           title: appLocalizations.tip,
           message: TextSpan(text: appLocalizations.profileHasUpdate),
@@ -173,7 +181,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
         }
         final res = await dialogs.showMessage(
           title: title,
-          message: TextSpan(text: context.appLocalizations.hasCacheChange),
+          message: TextSpan(text: currentAppLocalizations.hasCacheChange),
         );
         if (res == true && context.mounted) {
           unawaited(_handleSaveEdit(context, content));
@@ -214,7 +222,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   }
 
   Future<void> _handleBack() async {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
       message: TextSpan(text: appLocalizations.fileIsUpdate),
@@ -241,94 +249,158 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final items = <Widget>[
-      _ProfileNameField(controller: _labelController),
-      if (widget.profile.type == ProfileType.url) ...[
-        _ProfileUrlField(controller: _urlController),
-        ListItem(
-          title: TextFormField(
-            controller: _ageSecretKeyController,
-            obscureText: _obscureAgeSecretKey,
-            decoration: InputDecoration(
-              labelText: appLocalizations.ageSecretKeyOptional,
-              suffixIcon: IconButton(
-                tooltip: _obscureAgeSecretKey
-                    ? appLocalizations.showPassword
-                    : appLocalizations.hidePassword,
-                onPressed: () {
-                  setState(() {
-                    _obscureAgeSecretKey = !_obscureAgeSecretKey;
-                  });
+    final appLocalizations = currentAppLocalizations;
+    final isUrl = widget.profile.type == ProfileType.url;
+    final sections = [
+      generateSection(
+        items: [
+          _ProfileFormRow(
+            title: appLocalizations.name,
+            trailing: _ProfileFormField(
+              controller: _labelController,
+              textInputAction: TextInputAction.next,
+              inputFormatters: TextInputLimits.limit(TextInputLimits.name),
+              validator: (String? value) {
+                if (value == null || value.isEmpty) {
+                  return appLocalizations.profileNameNullValidationDesc;
+                }
+                return null;
+              },
+            ),
+          ),
+          if (isUrl) ...[
+            _ProfileFormRow(
+              title: appLocalizations.url,
+              trailing: _ProfileFormField(
+                controller: _urlController,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                inputFormatters: TextInputLimits.limit(TextInputLimits.url),
+                validator: (String? value) {
+                  if (value == null || value.isEmpty) {
+                    return appLocalizations.profileUrlNullValidationDesc;
+                  }
+                  if (!value.isUrl) {
+                    return appLocalizations.profileUrlInvalidValidationDesc;
+                  }
+                  return null;
                 },
-                icon: Icon(
-                  _obscureAgeSecretKey
-                      ? Symbols.visibility
-                      : Symbols.visibility_off,
-                ),
               ),
             ),
-            validator: (value) {
-              if (value?.isNotEmpty == true &&
-                  !value!.startsWith('AGE-SECRET-KEY-')) {
-                return appLocalizations.ageSecretKeyInvalidValidationDesc;
-              }
-              return null;
-            },
+            _ProfileFormRow(
+              title: appLocalizations.ageSecretKeyOptional,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  Flexible(
+                    child: _ProfileFormField(
+                      controller: _ageSecretKeyController,
+                      obscureText: _obscureAgeSecretKey,
+                      textInputAction: TextInputAction.next,
+                      validator: (value) {
+                        if (value?.isNotEmpty == true &&
+                            !value!.startsWith('AGE-SECRET-KEY-')) {
+                          return appLocalizations
+                              .ageSecretKeyInvalidValidationDesc;
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _obscureAgeSecretKey
+                        ? appLocalizations.showPassword
+                        : appLocalizations.hidePassword,
+                    onPressed: () {
+                      setState(() {
+                        _obscureAgeSecretKey = !_obscureAgeSecretKey;
+                      });
+                    },
+                    icon: GlyphIcon(
+                      _obscureAgeSecretKey
+                          ? AppGlyphs.eye
+                          : AppGlyphs.eyeOff,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ListItem.toggle(
+              title: Text(appLocalizations.autoUpdate),
+              value: _autoUpdate,
+              onChanged: _setAutoUpdate,
+            ),
+            if (_autoUpdate)
+              _ProfileFormRow(
+                title: appLocalizations.autoUpdateInterval,
+                trailing: _ProfileFormField(
+                  controller: _autoUpdateDurationController,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  inputFormatters: TextInputLimits.digitsOnly(
+                    TextInputLimits.interval,
+                  ),
+                  validator: (String? value) {
+                    if (value == null || value.isEmpty) {
+                      return appLocalizations
+                          .profileAutoUpdateIntervalNullValidationDesc;
+                    }
+                    try {
+                      int.parse(value);
+                    } catch (_) {
+                      return appLocalizations
+                          .profileAutoUpdateIntervalInvalidValidationDesc;
+                    }
+                    return null;
+                  },
+                ),
+              ),
+          ],
+        ],
+      ),
+      generateSection(
+        items: [
+          _ProfileFileItem(
+            fileInfoNotifier: _fileInfoNotifier,
+            onEdit: _editProfileFile,
+            onUpload: _uploadProfileFile,
           ),
-        ),
-        ListItem.toggle(
-          title: Text(appLocalizations.autoUpdate),
-          value: _autoUpdate,
-          onChanged: _setAutoUpdate,
-        ),
-        if (_autoUpdate)
-          _AutoUpdateIntervalField(controller: _autoUpdateDurationController),
-      ],
-      _ProfileFileItem(
-        fileInfoNotifier: _fileInfoNotifier,
-        onEdit: _editProfileFile,
-        onUpload: _uploadProfileFile,
+        ],
       ),
     ];
-    return FocusTraversalGroup(
-      policy: PageTraversalPolicy(),
-      child: PageFocusScope(
-        child: CommonPopScope(
-          canPop: _fileData == null,
-          onPop: (context) {
-            if (_fileData == null) {
-              return true;
-            }
-            _handleBack();
-            return false;
-          },
-          child: FloatLayout(
-            floatingWidget: FloatWrapper(
-              child: FocusTraversalOrder(
-                order: const PrimaryFocusOrder(),
-                child: CommonFloatingActionButton(
-                  onPressed: _handleConfirm,
-                  icon: const Icon(Symbols.save),
-                  label: appLocalizations.save,
+    return PrismPageScope(
+      child: FocusTraversalGroup(
+        policy: PageTraversalPolicy(),
+        child: PageFocusScope(
+          child: PopGuard(
+            onPop: _fileData == null
+                ? null
+                : (_) {
+                    _handleBack();
+                    return false;
+                  },
+            child: Scaffold(
+              title: appLocalizations.edit,
+              iconActions: [
+                IconButtonData(
+                  glyph: AppGlyphs.key,
+                  tooltip: appLocalizations.ageKeyGenerateTitle,
+                  onPressed: () {
+                    dialogs.showCommonDialog<void>(
+                      child: const AgeKeyGeneratorDialog(),
+                    );
+                  },
                 ),
+              ],
+              confirmationAction: IconButtonData(
+                glyph: AppGlyphs.check,
+                tooltip: appLocalizations.save,
+                onPressed: _handleConfirm,
               ),
-            ),
-            child: Form(
-              key: _formKey,
-              child: Builder(
-                builder: (context) => ListView.separated(
-                  padding: kMaterialListPadding.copyWith(
-                    bottom: BottomInsetScope.of(context),
-                  ),
-                  itemBuilder: (_, index) {
-                    return items[index];
-                  },
-                  separatorBuilder: (_, _) {
-                    return const SizedBox(height: 24);
-                  },
-                  itemCount: items.length,
-                ),
+              body: mui.Form(
+                key: _formKey,
+                child: SectionsView(bottom: 20, children: sections),
               ),
             ),
           ),
@@ -338,90 +410,79 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   }
 }
 
-class _ProfileNameField extends StatelessWidget {
-  const _ProfileNameField({required this.controller});
+class _ProfileFormRow extends StatelessWidget {
+  static const _spacing = 16.0;
 
-  final TextEditingController controller;
+  final String title;
+  final Widget? trailing;
+
+  const _ProfileFormRow({required this.title, this.trailing});
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return ListItem(
-      title: TextFormField(
-        textInputAction: TextInputAction.next,
-        controller: controller,
-        inputFormatters: TextInputLimits.limit(TextInputLimits.name),
-        decoration: InputDecoration(labelText: appLocalizations.name),
-        validator: (String? value) {
-          if (value == null || value.isEmpty) {
-            return appLocalizations.profileNameNullValidationDesc;
-          }
-          return null;
-        },
+    final trailing = this.trailing;
+    return DecorationListItem(
+      minVerticalPadding: trailing == null ? null : 0,
+      title: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: _spacing,
+        children: [
+          Flexible(
+            flex: 2,
+            child: TooltipLabel(
+              title,
+              style: context.listTitleStyle,
+              maxLines: 2,
+            ),
+          ),
+          if (trailing != null)
+            Flexible(
+              child: SizedBox(
+                height: context.listRowHeight,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: trailing,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
-class _ProfileUrlField extends StatelessWidget {
-  const _ProfileUrlField({required this.controller});
-
+class _ProfileFormField extends StatelessWidget {
   final TextEditingController controller;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
+  final FormFieldValidator<String>? validator;
+
+  const _ProfileFormField({
+    required this.controller,
+    this.obscureText = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.inputFormatters,
+    this.validator,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return ListItem(
-      title: TextFormField(
-        textInputAction: TextInputAction.next,
-        keyboardType: TextInputType.url,
-        controller: controller,
-        inputFormatters: TextInputLimits.limit(TextInputLimits.url),
-        maxLines: 5,
-        minLines: 1,
-        decoration: InputDecoration(labelText: appLocalizations.url),
-        validator: (String? value) {
-          if (value == null || value.isEmpty) {
-            return appLocalizations.profileUrlNullValidationDesc;
-          }
-          if (!value.isUrl) {
-            return appLocalizations.profileUrlInvalidValidationDesc;
-          }
-          return null;
-        },
-      ),
-    );
-  }
-}
-
-class _AutoUpdateIntervalField extends StatelessWidget {
-  const _AutoUpdateIntervalField({required this.controller});
-
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return ListItem(
-      title: TextFormField(
-        textInputAction: TextInputAction.next,
-        controller: controller,
-        inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.interval),
-        decoration: InputDecoration(
-          labelText: appLocalizations.autoUpdateInterval,
-        ),
-        validator: (String? value) {
-          if (value == null || value.isEmpty) {
-            return appLocalizations.profileAutoUpdateIntervalNullValidationDesc;
-          }
-          try {
-            int.parse(value);
-          } catch (_) {
-            return appLocalizations
-                .profileAutoUpdateIntervalInvalidValidationDesc;
-          }
-          return null;
-        },
+    return mui.TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
+      obscureText: obscureText,
+      validator: validator,
+      textAlign: TextAlign.end,
+      cursorWidth: 2,
+      style: context.listTitleStyle,
+      decoration: const mui.InputDecoration.collapsed(
+        hintText: null,
+        border: mui.InputBorder.none,
       ),
     );
   }
@@ -438,34 +499,25 @@ class _ProfileFileItem extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onUpload;
 
-  Widget _buildMetadata(BuildContext context, FileInfo fileInfo) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 2),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: [
-          MetaChip(label: fileInfo.size.traffic.show),
-          MetaChip(
-            label:
-                fileInfo.lastModified?.getLastUpdateTimeDesc(context) ??
-                context.appLocalizations.unknown,
-          ),
-        ],
-      ),
+  Widget _buildSubtitle(BuildContext context, FileInfo fileInfo) {
+    return Text(
+      fileInfo.getDesc(context),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.listCaptionStyle,
     );
   }
 
-  List<CommonPopupMenuItem> _menuItems(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+  List<PopupMenuItem> _menuItems(BuildContext context) {
+    final appLocalizations = currentAppLocalizations;
     return [
-      CommonPopupMenuItem(
-        icon: Symbols.edit,
+      PopupMenuItem(
+        glyph: AppGlyphs.edit,
         label: appLocalizations.edit,
         onPressed: onEdit,
       ),
-      CommonPopupMenuItem(
-        icon: Symbols.upload,
+      PopupMenuItem(
+        glyph: AppGlyphs.upload,
         label: appLocalizations.upload,
         onPressed: onUpload,
       ),
@@ -474,36 +526,27 @@ class _ProfileFileItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     return ValueListenableBuilder<FileInfo?>(
       valueListenable: fileInfoNotifier,
       builder: (context, fileInfo, _) {
         return FadeThroughBox(
           alignment: Alignment.centerLeft,
           child: fileInfo == null
-              ? Container()
-              : Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ItemPositionProvider(
-                    position: ItemPosition.startAndEnd,
-                    child: DecorationListItem(
-                      minVerticalPadding: 8,
-                      contentPadding: const EdgeInsets.only(left: 16, right: 8),
-                      title: Text(appLocalizations.profile),
-                      subtitle: _buildMetadata(context, fileInfo),
-                      trailing: CommonPopupBox(
-                        popupBuilder: (_) =>
-                            CommonPopupMenu(items: _menuItems(context)),
-                        targetBuilder: (open) {
-                          return IconButton(
-                            tooltip: appLocalizations.more,
-                            onPressed: open,
-                            icon: const Icon(Symbols.more_vert),
-                          );
-                        },
-                      ),
+              ? const SizedBox.shrink()
+              : DecorationListItem(
+                  title: Text(appLocalizations.profile),
+                  subtitle: _buildSubtitle(context, fileInfo),
+                  trailing: PopupAnchor(
+                    placement: PopupPlacement.overAnchorEnd,
+                    targetBuilder: (open) => IconButton(
+                      tooltip: appLocalizations.more,
+                      onPressed: open,
+                      icon: const GlyphIcon(AppGlyphs.more),
                     ),
+                    popupBuilder: (_) => PopupMenu(items: _menuItems(context)),
                   ),
+                  onPressed: onEdit,
                 ),
         );
       },

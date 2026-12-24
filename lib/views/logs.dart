@@ -1,14 +1,30 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt;
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart'
+    hide IconButtonData, AppBarSearchState;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/ui.dart'
+    hide
+        commonDuration,
+        NextClampingScrollPhysics,
+        FloatingScrollbar,
+        ScrollToEndBox,
+        PageActivityScope;
+import 'package:fl_clash/views/networking/prism_record.dart';
+import 'package:fl_clash/widgets/inherited.dart';
+import 'package:fl_clash/widgets/scroll.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
@@ -89,28 +105,6 @@ class _LogsViewState extends ConsumerState<LogsView> {
     _syncListening();
   }
 
-  List<Widget> _buildActions() {
-    return [
-      ValueListenableBuilder<LogsState>(
-        valueListenable: _listController,
-        builder: (_, state, _) => _LogFilterButton(
-          logsState: state,
-          controller: _listController,
-          onToggleSource: _listController.toggleSource,
-          onToggleLevel: _listController.toggleLevel,
-          onClear: _listController.clearFilters,
-        ),
-      ),
-      IconButton(
-        tooltip: context.appLocalizations.exportLogs,
-        onPressed: () {
-          _handleExport();
-        },
-        icon: const Icon(Symbols.save),
-      ),
-    ];
-  }
-
   @override
   void dispose() {
     globalState.isBackground.removeListener(_syncListening);
@@ -152,7 +146,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
   }
 
   Future<void> _handleExport() async {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final res = await globalState.safeRun<bool>(() async {
       return ref.read(logsProvider.notifier).exportLogs();
     }, title: appLocalizations.exportLogs);
@@ -174,175 +168,155 @@ class _LogsViewState extends ConsumerState<LogsView> {
     }, duration: commonDuration);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return CommonScaffold(
-      actions: _buildActions(),
-      searchState: AppBarSearchState(
-        onSearch: _listController.search,
-        onRegexChange: (value) {
-          _listController.setUseRegex(value);
-          setState(() {});
-        },
-        useRegex: _listController.value.useRegex,
-      ),
-      title: appLocalizations.logs,
-      floatingActionButton: ValueListenableBuilder(
-        valueListenable: _listController,
-        builder: (_, state, _) {
-          final autoScrollToEnd = state.autoScrollToEnd;
-          return FloatingActionButton(
-            tooltip: autoScrollToEnd
-                ? appLocalizations.stop
-                : appLocalizations.start,
-            onPressed: () {
-              if (autoScrollToEnd) {
-                _listController.setAutoScrollToEnd(false);
-              } else {
-                _listController.resumeAutoScrollToEnd(
-                  ref.read(logsProvider).list,
-                );
-              }
-            },
-            child: FadeRotationScaleBox(
-              child: autoScrollToEnd
-                  ? const Icon(Symbols.pause, key: ValueKey(true))
-                  : const Icon(Symbols.play_arrow, key: ValueKey(false)),
-            ),
-          );
-        },
-      ),
-      body: ValueListenableBuilder<LogsState>(
-        valueListenable: _listController,
-        builder: (context, state, _) {
-          final logs = state.list;
-          return NullStatusSwitcher(
-            isEmpty: logs.isEmpty,
-            nullStatus: NullStatus(
-              illustration: NullStatusIllustration.logs,
-              label: appLocalizations.nullTip(appLocalizations.logs),
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: FloatingScrollbar(
-                controller: _scrollController,
-                hintBuilder: (fraction) {
-                  final index = (fraction * (logs.length - 1)).round();
-                  return logs[index].dateTime;
-                },
-                child: ScrollToEndBox(
-                  onCancelToEnd: () {
-                    _listController.setAutoScrollToEnd(false);
-                  },
-                  controller: _scrollController,
-                  enable: state.autoScrollToEnd,
-                  dataSource: logs,
-                  child: SuperListView.separated(
-                    physics: const NextClampingScrollPhysics(),
-                    reverse: true,
-                    shrinkWrap: true,
-                    controller: _scrollController,
-                    padding: EdgeInsets.only(
-                      bottom: 16 + BottomInsetScope.of(context),
-                    ),
-                    itemCount: logs.length,
-                    separatorBuilder: (_, _) => const Divider(height: 0),
-                    itemBuilder: (_, index) {
-                      final log = logs[index];
-                      return LogItem(
-                        log: log,
-                        onToggleSource: _listController.toggleSource,
-                        onToggleLevel: _listController.toggleLevel,
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _LogFilterButton extends StatelessWidget {
-  final LogsState logsState;
-  final LogListController controller;
-  final ValueChanged<LogSource> onToggleSource;
-  final ValueChanged<LogLevel> onToggleLevel;
-  final VoidCallback onClear;
-
-  const _LogFilterButton({
-    required this.logsState,
-    required this.controller,
-    required this.onToggleSource,
-    required this.onToggleLevel,
-    required this.onClear,
-  });
-
-  List<CommonPopupMenuItem> _buildItems(BuildContext context, LogsState state) {
-    final l10n = context.appLocalizations;
+  List<PopupMenuItem> _filterMenu(LogsState state) {
+    final appLocalizations = currentAppLocalizations;
     return [
-      CommonPopupMenuItem(
-        icon: Symbols.source,
-        label: l10n.source,
+      PopupMenuItem(
+        glyph: AppGlyphs.dns,
+        label: appLocalizations.source,
         subItems: [
           for (final source in LogSource.values)
-            CommonPopupMenuItem(
+            PopupMenuItem(
               label: source.name.toUpperCase(),
               checked: state.sources.contains(source),
-              keepOpen: true,
-              onPressed: () => onToggleSource(source),
+              keepsOpen: true,
+              onPressed: () => _listController.toggleSource(source),
             ),
         ],
       ),
-      CommonPopupMenuItem(
-        icon: Symbols.flag,
-        label: l10n.level,
+      PopupMenuItem(
+        glyph: AppGlyphs.warning,
+        label: appLocalizations.level,
         subItems: [
           for (final level in LogLevel.values)
             if (level != LogLevel.silent)
-              CommonPopupMenuItem(
+              PopupMenuItem(
                 label: level.name.toUpperCase(),
                 checked: state.levels.contains(level),
-                keepOpen: true,
-                onPressed: () => onToggleLevel(level),
+                keepsOpen: true,
+                onPressed: () => _listController.toggleLevel(level),
               ),
         ],
       ),
-      CommonPopupMenuItem(
-        icon: Symbols.filter_alt_off,
-        label: l10n.reset,
-        onPressed: onClear,
+      PopupMenuItem(
+        glyph: AppGlyphs.reset,
+        label: appLocalizations.reset,
+        onPressed: _listController.clearFilters,
       ),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    return CommonPopupBox(
-      popupBuilder: (_) => ValueListenableBuilder<LogsState>(
-        valueListenable: controller,
-        builder: (_, state, _) =>
-            CommonPopupMenu(items: _buildItems(context, state)),
-      ),
-      targetBuilder: (open) {
-        const icon = Icon(Symbols.filter_alt);
-        void onPressed() => open(targetContext: context);
-        return logsState.hasFilters
-            ? IconButton.filledTonal(
-                tooltip: context.appLocalizations.filter,
-                onPressed: onPressed,
-                icon: icon,
-              )
-            : IconButton(
-                tooltip: context.appLocalizations.filter,
-                onPressed: onPressed,
-                icon: icon,
-              );
+    final appLocalizations = currentAppLocalizations;
+    return ValueListenableBuilder<LogsState>(
+      valueListenable: _listController,
+      builder: (context, state, _) {
+        final autoScrollToEnd = state.autoScrollToEnd;
+        return PrismPageScope(
+          child: Scaffold(
+            title: appLocalizations.logs,
+            searchState: AppBarSearchState(
+              onSearch: _listController.search,
+            ),
+            searchActions: [
+              IconButtonData(
+                glyph: AppGlyphs.regex,
+                tooltip: appLocalizations.regexSearch,
+                isSelected: state.useRegex,
+                onPressed: () {
+                  _listController.setUseRegex(!state.useRegex);
+                  setState(() {});
+                },
+              ),
+            ],
+            iconActions: [
+              IconButtonData(
+                glyph: AppGlyphs.filter,
+                tooltip: appLocalizations.filter,
+                isSelected: state.hasFilters,
+                menuItems: () => _filterMenu(state),
+                onPressed: null,
+              ),
+              IconButtonData(
+                glyph: AppGlyphs.export,
+                tooltip: appLocalizations.exportLogs,
+                onPressed: _handleExport,
+              ),
+              IconButtonData(
+                glyph: autoScrollToEnd
+                    ? AppGlyphs.playPause(1)
+                    : AppGlyphs.playPause(0),
+                tooltip: autoScrollToEnd
+                    ? appLocalizations.stop
+                    : appLocalizations.start,
+                isSelected: autoScrollToEnd,
+                onPressed: () {
+                  if (autoScrollToEnd) {
+                    _listController.setAutoScrollToEnd(false);
+                  } else {
+                    _listController.resumeAutoScrollToEnd(
+                      ref.read(logsProvider).list,
+                    );
+                  }
+                },
+              ),
+            ],
+            body: _buildBody(context, state),
+          ),
+        );
       },
+    );
+  }
+
+  Widget _buildBody(BuildContext context, LogsState state) {
+    final logs = state.list;
+    return NullStatusSwitcher(
+      isEmpty: logs.isEmpty,
+      nullStatus: NullStatus(
+        illustration: NullStatusIllustration.logs,
+        label: currentAppLocalizations.nullTip(
+          currentAppLocalizations.logs,
+        ),
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: FloatingScrollbar(
+          controller: _scrollController,
+          hintBuilder: (fraction) {
+            final index = (fraction * (logs.length - 1)).round();
+            return logs[index].dateTime;
+          },
+          child: ScrollToEndBox(
+            onCancelToEnd: () {
+              _listController.setAutoScrollToEnd(false);
+            },
+            controller: _scrollController,
+            enable: state.autoScrollToEnd,
+            dataSource: logs,
+            child: SuperListView.separated(
+              physics: const NextClampingScrollPhysics(),
+              reverse: true,
+              shrinkWrap: true,
+              controller: _scrollController,
+              padding: context.listInsets.page(
+                top: context.contentTopPadding,
+                bottom: 16 + context.bottomInset,
+              ),
+              itemCount: logs.length,
+              separatorBuilder: (_, _) => const Divider(height: 0),
+              itemBuilder: (_, index) {
+                final log = logs[index];
+                return LogItem(
+                  log: log,
+                  onToggleSource: _listController.toggleSource,
+                  onToggleLevel: _listController.toggleLevel,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -367,17 +341,17 @@ class LogItem extends StatelessWidget {
       LogLevel.info => RecordTone.neutral,
       LogLevel.debug || LogLevel.silent => RecordTone.muted,
     };
-    return RecordListItem(
+    return PrismRecordRow(
       tone: tone,
-      header: RecordHeader(
+      header: PrismRecordHeader(
         children: [
-          RecordTimestamp(log.dateTime),
-          RecordLabel(
+          PrismRecordTime(log.dateTime),
+          PrismRecordTag(
             label: log.source.name.toUpperCase(),
             tone: RecordTone.muted,
             onPressed: () => onToggleSource?.call(log.source),
           ),
-          RecordLabel(
+          PrismRecordTag(
             label: log.logLevel.name.toUpperCase(),
             tone: tone,
             onPressed: () => onToggleLevel?.call(log.logLevel),
@@ -386,7 +360,7 @@ class LogItem extends StatelessWidget {
       ),
       body: SelectableText(
         log.payload,
-        style: RecordTextStyles.of(context).primary,
+        style: PrismRecordText.primaryOf(context),
       ),
     );
   }

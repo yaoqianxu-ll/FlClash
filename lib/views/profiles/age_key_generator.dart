@@ -1,11 +1,15 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, BuildContextExtension, ColorExtension, AppCorner,
+        TextStyleExtension;
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/providers/core.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, commonDuration;
 
 class AgeKeyGeneratorDialog extends ConsumerStatefulWidget {
   const AgeKeyGeneratorDialog({super.key});
@@ -50,7 +54,7 @@ class _AgeKeyGeneratorDialogState extends ConsumerState<AgeKeyGeneratorDialog> {
   }
 
   Future<void> _handleGenerate() async {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     setState(() {
       _helperText = null;
       _isGenerating = true;
@@ -121,86 +125,146 @@ class _AgeKeyGeneratorDialogState extends ConsumerState<AgeKeyGeneratorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final isError = _helperText == appLocalizations.agePrivateKeyRequired;
     final isSuccess =
         _helperText == appLocalizations.ageKeyPairGeneratedSuccess;
-    return CommonDialog(
-      title: appLocalizations.ageKeyGenerateTitle,
-      maxWidth: 320,
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(appLocalizations.cancel),
-        ),
-        TextButton(
-          onPressed: _isGenerating ? null : _handleGenerate,
-          child: Text(appLocalizations.generateSecret),
-        ),
-      ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 8),
-          TextField(
-            controller: _privateKeyController,
-            decoration: InputDecoration(
-              labelText: appLocalizations.agePrivateKeyLabel,
-              suffixIcon: IconButton(
+    return PrismPageScope(
+      child: AlertDialog(
+        title: appLocalizations.ageKeyGenerateTitle,
+        hasFields: true,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(appLocalizations.cancel),
+          ),
+          TextButton(
+            onPressed: _isGenerating ? null : _handleGenerate,
+            child: Text(appLocalizations.generateSecret),
+          ),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            _AgeKeyField(
+              label: appLocalizations.agePrivateKeyLabel,
+              controller: _privateKeyController,
+              suffix: IconButton(
                 tooltip: _generateFromPrivateKey
                     ? appLocalizations.paste
                     : appLocalizations.copy,
-                icon: Icon(
-                  _generateFromPrivateKey
-                      ? Symbols.content_paste
-                      : Symbols.content_copy,
+                icon: GlyphIcon(
+                  _generateFromPrivateKey ? AppGlyphs.paste : AppGlyphs.copy,
                 ),
                 onPressed: _generateFromPrivateKey
                     ? _pastePrivateKeyFromClipboard
                     : () => copyText(context, _privateKeyController.text),
               ),
+              onChanged: (_) {
+                if (_helperText != null) {
+                  setState(() {
+                    _helperText = null;
+                  });
+                }
+              },
             ),
-            onChanged: (_) {
-              if (_helperText != null) {
-                setState(() {
-                  _helperText = null;
-                });
-              }
-            },
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _publicKeyController,
-            readOnly: true,
-            decoration: InputDecoration(
-              labelText: appLocalizations.agePublicKeyLabel,
+            const SizedBox(height: 16),
+            _AgeKeyField(
+              label: appLocalizations.agePublicKeyLabel,
+              controller: _publicKeyController,
+              readOnly: true,
               helperText: _helperText,
-              helperMaxLines: 2,
-              helperStyle: isError
-                  ? TextStyle(color: context.colorScheme.error)
+              helperColor: isError
+                  ? context.colorScheme.error
                   : isSuccess
-                  ? TextStyle(color: context.colorScheme.primary)
+                  ? context.colorScheme.primary
                   : null,
-              suffixIcon: IconButton(
+              suffix: IconButton(
                 tooltip: appLocalizations.copy,
-                icon: const Icon(Symbols.content_copy),
+                icon: const GlyphIcon(AppGlyphs.copy),
                 onPressed: () => copyText(context, _publicKeyController.text),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          ListItem.checkbox(
-            title: Text(appLocalizations.generateFromPrivateKey),
-            value: _generateFromPrivateKey,
-            onChanged: (value) {
-              setState(() {
-                _generateFromPrivateKey = value ?? false;
-                _helperText = null;
-              });
-            },
-          ),
-        ],
+            const SizedBox(height: 8),
+            ListItem.checkbox(
+              title: Text(appLocalizations.generateFromPrivateKey),
+              value: _generateFromPrivateKey,
+              onChanged: (value) {
+                setState(() {
+                  _generateFromPrivateKey = value ?? false;
+                  _helperText = null;
+                });
+              },
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _AgeKeyField extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  final Widget? suffix;
+  final bool readOnly;
+  final String? helperText;
+  final Color? helperColor;
+  final ValueChanged<String>? onChanged;
+
+  const _AgeKeyField({
+    required this.label,
+    required this.controller,
+    this.suffix,
+    this.readOnly = false,
+    this.helperText,
+    this.helperColor,
+    this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    final helper = helperText;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Text(
+          label,
+          style: AppTextStyle.footnote
+              .of(context)
+              .copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+        TextField(
+          controller: controller,
+          readOnly: readOnly,
+          onChanged: onChanged,
+          style: AppTextStyle.subheadline.of(context),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: colorScheme.surfaceContainerHigh,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+            suffixIcon: suffix,
+            enabledBorder: const NoInputBorder(),
+          ),
+        ),
+        if (helper != null)
+          Text(
+            helper,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.footnote.of(context).copyWith(
+              color: helperColor ?? colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
     );
   }
 }

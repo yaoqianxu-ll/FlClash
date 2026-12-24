@@ -1,9 +1,12 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
+
+import 'package:fl_clash/widgets/config_item.dart';
 
 typedef _NtpUpdate<T> =
     PatchClashConfig Function(PatchClashConfig state, T value);
@@ -117,14 +120,10 @@ class NtpListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: sectionPagePadding.copyWith(
-        bottom:
-            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
-      ),
+    return SectionsView(
       children: [
-        generateSectionV3(isFirst: true, items: const [OverrideNtpItem()]),
-        generateSectionV3(
+        generateSection(items: const [OverrideNtpItem()]),
+        generateSection(
           title: context.appLocalizations.options,
           items: [
             _ntpToggle(

@@ -9,6 +9,7 @@ import 'package:fl_clash/views/profiles/overwrite/custom/proxy_providers.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/sheet.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -123,7 +124,7 @@ void main() {
         find.text(currentAppLocalizations.includeAllProxies),
         findsOneWidget,
       );
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isTrue);
     });
 
     testWidgets('toggling the switch flips includeAllProxies only', (
@@ -134,7 +135,7 @@ void main() {
       );
 
       await pumpEditView(tester, const EditProxiesView());
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pump();
 
       final group = container.read(proxyGroupProvider);
@@ -191,7 +192,7 @@ void main() {
         find.text(currentAppLocalizations.includeAllProxyProviders),
         findsOneWidget,
       );
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isTrue);
     });
 
     testWidgets('toggling the switch flips includeAllProviders only', (
@@ -202,7 +203,7 @@ void main() {
       );
 
       await pumpEditView(tester, const EditProxyProvidersView());
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pump();
 
       final group = container.read(proxyGroupProvider);

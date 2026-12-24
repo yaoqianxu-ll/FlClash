@@ -1,6 +1,7 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/glyph_tones.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
@@ -50,17 +51,20 @@ class AppUiBridge extends ConsumerWidget {
     return prism.ViewScope(
       size: size,
       isMobile: getViewMode(size.width) == ViewMode.mobile,
-      child: Theme(
-        data: ThemeData(
-          useMaterial3: true,
-          pageTransitionsTheme: pageTransitionsTheme,
-          colorScheme: colorScheme,
-          tooltipTheme: _tooltipTheme,
-        ).withAppShapes,
-        child: ScaffoldMessenger(
-          // ignore: deprecated_member_use
-          child: MaterialUiCompatibilityBridge(
-            child: Material(type: MaterialType.transparency, child: child),
+      child: prism.ListLeadingStyle(
+        toneOf: themeProps.filledPrefixIcons ? glyphToneOf : null,
+        child: Theme(
+          data: ThemeData(
+            useMaterial3: true,
+            pageTransitionsTheme: pageTransitionsTheme,
+            colorScheme: colorScheme,
+            tooltipTheme: _tooltipTheme,
+          ).withAppShapes,
+          child: ScaffoldMessenger(
+            // ignore: deprecated_member_use
+            child: MaterialUiCompatibilityBridge(
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
           ),
         ),
       ),

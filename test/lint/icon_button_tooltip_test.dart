@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-/// The one button that carries its label on an enclosing [Tooltip] instead of
-/// its own `tooltip:`. Nesting a second tooltip inside would fight it.
-const _wrappedInTooltip = 'lib/views/dashboard/widgets/core_status_button.dart';
+/// This button used to carry its label on an enclosing [Tooltip] and was
+/// exempted from the rule below. The enclosing Tooltip is gone and the button
+/// now owns its tooltip, so the exemption was dropped and the button is
+/// labelled by the general rule like every other one.
+const _formerlyExempted = 'lib/views/dashboard/widgets/core_status_button.dart';
 
 final _iconButton = RegExp(
   r'\bIconButton(?:\.(?:filled|filledTonal|outlined))?\(',
@@ -44,8 +46,6 @@ void main() {
 
     for (final file in _dartFilesIn('lib')) {
       final source = file.readAsStringSync();
-      final path = file.path.replaceAll('\\', '/');
-      if (path == _wrappedInTooltip) continue;
 
       for (final match in _iconButton.allMatches(source)) {
         final arguments = _arguments(source, match.end);
@@ -65,16 +65,27 @@ void main() {
     expect(unlabelled, isEmpty, reason: unlabelled.join('\n'));
   });
 
-  test('the exempted button still gets its label from an enclosing Tooltip', () {
-    final source = File(_wrappedInTooltip).readAsStringSync();
+  test('the formerly exempted button carries its own tooltip now', () {
+    final source = File(_formerlyExempted).readAsStringSync();
+    final matches = _iconButton.allMatches(source).toList();
 
     expect(
-      source,
-      contains('Tooltip('),
-      reason:
-          '$_wrappedInTooltip is exempted from the tooltip rule because an '
-          'enclosing Tooltip labels it. That wrapper is gone; either restore it '
-          'or give the button its own tooltip and drop the exemption.',
+      matches,
+      isNotEmpty,
+      reason: '$_formerlyExempted no longer declares an IconButton; the '
+          'labelling check below would pass vacuously.',
     );
+    for (final match in matches) {
+      expect(
+        RegExp(
+          r'\btooltip\s*:',
+        ).hasMatch(_arguments(source, match.end)),
+        isTrue,
+        reason:
+            '$_formerlyExempted was exempted from the tooltip rule because an '
+            'enclosing Tooltip labelled it. That wrapper is gone, so the '
+            'button has to carry its own tooltip.',
+      );
+    }
   });
 }

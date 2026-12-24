@@ -1,20 +1,27 @@
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
 class _MockCoreHandler extends Mock implements CoreHandlerInterface {}
+
+Finder _glyph(Glyph glyph) => find.byWidgetPredicate(
+  (widget) => widget is GlyphIcon && widget.glyph == glyph,
+  description: 'GlyphIcon',
+);
 
 void main() {
   const logCount = 200;
@@ -76,15 +83,15 @@ void main() {
     ) async {
       await pumpLogsView(tester, seedBeforeMount: true);
       final options = group == 'Source' ? ['APP', 'CORE'] : ['INFO', 'ERROR'];
-      final menu = find.byType(CommonPopupMenu);
+      final menu = find.byType(prism.PopupMenu);
       Finder option(String label) =>
           find.descendant(of: menu, matching: find.text(label));
       final checks = find.descendant(
         of: menu,
-        matching: find.byIcon(Symbols.check),
+        matching: _glyph(AppGlyphs.check),
       );
 
-      await tester.tap(find.byIcon(Symbols.filter_alt));
+      await tester.tap(find.byTooltip(currentAppLocalizations.filter));
       await tester.pumpAndSettle();
       await tester.tap(option(group));
       await tester.pumpAndSettle();
@@ -128,8 +135,12 @@ void main() {
     await pumpLogsView(tester);
     expect(hintFinder(), findsNothing);
 
+    final list = find.byType(Scrollable).first;
+    final listRect = tester.getRect(list);
+    // Grab the row's leading inset: a log row's selectable body owns the drags
+    // that start on it, for text selection.
     final gesture = await tester.startGesture(
-      tester.getCenter(find.byType(Scrollable).first),
+      Offset(listRect.left + 8, listRect.center.dy),
     );
     await gesture.moveBy(const Offset(0, -400));
     await tester.pump();
@@ -142,26 +153,28 @@ void main() {
     );
     expect(seedLogs().map((log) => log.dateTime), contains(label.data));
 
-    final scrollableRect = tester.getRect(find.byType(Scrollable).first);
+    final scrollableRect = tester.getRect(list);
     // The hint is pinned to the scrollbar thumb. Material's minimum thumb
     // length is 48, so at the newest end the thumb center rests 24px below
-    // the track's top edge.
+    // the track's top edge, which the page's top inset pushes down.
+    final topInset = MediaQuery.paddingOf(
+      tester.element(find.byKey(hintKey)),
+    ).top;
     expect(
       tester.getCenter(find.byKey(hintKey)).dy,
-      closeTo(scrollableRect.top + 24, 6),
+      closeTo(scrollableRect.top + topInset + 24, 6),
     );
 
     for (var i = 0; i < 25; i++) {
       await gesture.moveBy(const Offset(0, -2000));
       await tester.pump();
     }
-    // Near the oldest end the pill bottom-aligns above the FAB zone
-    // (56px FAB + 16px margin) with an 8px gap instead of following
-    // the thumb into it.
-    expect(
-      tester.getRect(find.byKey(hintKey)).bottom,
-      closeTo(scrollableRect.bottom - 72 - 8, 2),
-    );
+    // Near the oldest end the pill follows the thumb down to the list's foot
+    // and stops short of it by the 8px gap. The port moved auto-scroll from a
+    // FAB to an app-bar action, so there is no FAB zone left to clear.
+    final pillBottom = tester.getRect(find.byKey(hintKey)).bottom;
+    expect(pillBottom, lessThanOrEqualTo(scrollableRect.bottom - 8));
+    expect(pillBottom, greaterThan(scrollableRect.bottom - 8 - 24));
 
     await gesture.up();
     // The pill outlives the gesture briefly so transient scroll ends do not
@@ -197,17 +210,20 @@ void main() {
   ) async {
     await pumpLogsView(tester);
 
-    expect(find.byIcon(Symbols.save), findsOneWidget);
-    expect(find.byIcon(Symbols.save_as), findsNothing);
+    expect(_glyph(AppGlyphs.export), findsOneWidget);
+    expect(
+      find.byTooltip(currentAppLocalizations.exportLogs),
+      findsOneWidget,
+    );
     expect(find.byType(CommonChip), findsNothing);
-    final payload = tester.widget<SelectableText>(
-      find.widgetWithText(SelectableText, 'log 199'),
+    final payload = tester.widget<prism.SelectableText>(
+      find.widgetWithText(prism.SelectableText, 'log 199'),
     );
     expect(
       payload.style?.fontSize,
-      Theme.of(
-        tester.element(find.text('log 199')),
-      ).textTheme.bodyMedium?.fontSize,
+      prism.AppTextStyle.subheadline
+          .of(tester.element(find.text('log 199')))
+          .fontSize,
     );
   });
 

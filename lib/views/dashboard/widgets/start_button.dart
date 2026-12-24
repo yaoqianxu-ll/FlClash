@@ -1,29 +1,16 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 
-const _widthAnimationDuration = Duration(milliseconds: 200);
-const _buttonHeight = 56.0;
+const _morphDuration = Duration(milliseconds: 260);
 
-TextStyle? _runTimeTextStyle(BuildContext context) {
-  return context.textTheme.titleMedium?.toSoftBold.copyWith(
-    color: context.colorScheme.onPrimaryContainer,
-  );
-}
-
-double _computeRunTimeTextWidth(BuildContext context, String text) {
-  final daySeparator = text.indexOf('d ');
-  final placeholder = daySeparator == -1
-      ? '99:99:99'
-      : '${List.filled(daySeparator, '9').join()}d 99:99:99';
-  return globalState.measure
-          .computeTextSize(Text(placeholder, style: _runTimeTextStyle(context)))
-          .width +
-      16;
-}
+TextStyle _runTimeTextStyle(BuildContext context) => AppTextStyle.subheadline
+    .of(context, emphasized: true)
+    .copyWith(color: context.colorScheme.onPrimary);
 
 class RunTimeText extends StatelessWidget {
   final int? timeStamp;
@@ -50,101 +37,62 @@ class StartButton extends ConsumerStatefulWidget {
 
 class _StartButtonState extends ConsumerState<StartButton>
     with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
-  late Animation<double> _animation;
-  final _runTimeTextWidths = <int, double>{};
-  double? _suspendedTextWidth;
+  late final AnimationController _controller;
   int? _displayRunTime;
 
   @override
   void initState() {
     super.initState();
-    final isStart = ref.read(isStartProvider);
     _displayRunTime = ref.read(runTimeProvider);
     _controller = AnimationController(
       vsync: this,
-      value: isStart ? 1 : 0,
-      duration: _widthAnimationDuration,
-    );
-    _animation = CurvedAnimation(
-      parent: _controller!,
-      curve: Easing.emphasizedDecelerate,
-      reverseCurve: Easing.emphasizedAccelerate,
+      value: ref.read(isStartProvider) ? 1 : 0,
+      duration: _morphDuration,
     );
     ref.listenManual(runTimeProvider, (_, next) {
       _updateDisplayRunTime(next);
     });
-    ref.listenManual(isStartProvider, (prev, next) {
-      updateController(next);
-    }, fireImmediately: true);
+    ref.listenManual(isStartProvider, (_, next) {
+      _updateController(next);
+    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller?.duration = context.motionDuration(_widthAnimationDuration);
-    _runTimeTextWidths.clear();
-    _suspendedTextWidth = null;
+    _controller.duration = context.motionDuration(_morphDuration);
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
-    _controller = null;
+    _controller.dispose();
     super.dispose();
-  }
-
-  void handleSwitchStart() {
-    ref.read(commonActionProvider.notifier).toggleRunning();
   }
 
   void _updateDisplayRunTime(int? runTime) {
     if (!mounted ||
         _displayRunTime == runTime ||
-        (runTime == null && !(_controller?.isDismissed ?? true))) {
+        (runTime == null && !_controller.isDismissed)) {
       return;
     }
-    setState(() {
-      _displayRunTime = runTime;
-    });
+    setState(() => _displayRunTime = runTime);
   }
 
-  void updateController(bool isStart) {
+  void _updateController(bool isStart) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
-      final controller = _controller;
-      if (controller == null) {
-        return;
-      }
       if (isStart) {
-        controller.forward();
+        _controller.forward();
         return;
       }
-      controller.reverse().whenCompleteOrCancel(() {
-        if (mounted && controller.isDismissed) {
+      _controller.reverse().whenCompleteOrCancel(() {
+        if (mounted && _controller.isDismissed) {
           _updateDisplayRunTime(ref.read(runTimeProvider));
         }
       });
     });
-  }
-
-  double _getRunTimeTextWidth(BuildContext context, String text) {
-    return _runTimeTextWidths.putIfAbsent(
-      text.length,
-      () => _computeRunTimeTextWidth(context, text),
-    );
-  }
-
-  double _getSuspendedTextWidth(BuildContext context, String suspendedText) {
-    return _suspendedTextWidth ??=
-        globalState.measure
-            .computeTextSize(
-              Text(suspendedText, style: context.textTheme.titleMedium),
-            )
-            .width +
-        24;
   }
 
   @override
@@ -153,83 +101,58 @@ class _StartButtonState extends ConsumerState<StartButton>
       profilesProvider.select((state) => state.isNotEmpty),
     );
     if (!hasProfile) {
-      return Container();
+      return const SizedBox.shrink();
     }
     final isStart = ref.watch(isStartProvider);
     final suspend = ref.watch(suspendProvider);
-    final runTimeText = getTimeText(_displayRunTime);
-    final theme = Theme.of(context);
-    final appLocalizations = context.appLocalizations;
-    final textWidth = suspend
-        ? _getSuspendedTextWidth(context, appLocalizations.suspended)
-        : _getRunTimeTextWidth(context, runTimeText);
+    final colorScheme = context.colorScheme;
+    final appLocalizations = currentAppLocalizations;
+    final fill = suspend ? colorScheme.outline : colorScheme.primary;
+    final ink = suspend ? colorScheme.surface : colorScheme.onPrimary;
     return RepaintBoundary(
-      child: FocusTraversalOrder(
-        order: const PrimaryFocusOrder(),
-        child: Theme(
-          data: theme.copyWith(
-            floatingActionButtonTheme: theme.floatingActionButtonTheme.copyWith(
-              sizeConstraints: const BoxConstraints(
-                minWidth: 56,
-                minHeight: _buttonHeight,
-                maxHeight: _buttonHeight,
+      child: PressSurface(
+        fill: fill,
+        shape: AppShape.all(AppCorner.full),
+        inkColor: ink,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        onPressed: () => ref.read(commonActionProvider.notifier).toggleRunning(),
+        child: Semantics(
+          button: true,
+          label: isStart ? appLocalizations.stop : appLocalizations.start,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (_, _) => GlyphIcon(
+                  suspend
+                      ? AppGlyphs.wifiOff
+                      : AppGlyphs.playPause(_controller.value),
+                  size: 22,
+                  color: ink,
+                  fill: 1,
+                ),
               ),
-            ),
-          ),
-          child: FloatingActionButton(
-            clipBehavior: Clip.antiAlias,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            heroTag: null,
-            tooltip: isStart ? appLocalizations.stop : appLocalizations.start,
-            onPressed: handleSwitchStart,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedBuilder(
-                  animation: _animation,
-                  builder: (_, child) {
-                    return Container(
-                      height: _buttonHeight,
-                      padding: EdgeInsets.only(
-                        left: 16,
-                        right: 16 - 8 * _animation.value,
-                      ),
-                      alignment: Alignment.centerLeft,
-                      child: child,
-                    );
-                  },
-                  child: AnimatedIcon(
-                    icon: AnimatedIcons.play_pause,
-                    progress: _animation,
-                  ),
-                ),
-                SizeTransition(
-                  axis: Axis.horizontal,
-                  alignment: Alignment.centerLeft,
-                  sizeFactor: _animation,
-                  child: ExcludeSemantics(
-                    excluding: !isStart,
-                    child: AnimatedContainer(
-                      width: textWidth,
-                      duration: context.motionDuration(_widthAnimationDuration),
-                      curve: Easing.standardDecelerate,
-                      child: suspend
-                          ? Text(
-                              appLocalizations.suspended,
-                              maxLines: 1,
-                              overflow: TextOverflow.visible,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    color:
-                                        context.colorScheme.onPrimaryContainer,
-                                  ),
-                            )
-                          : RunTimeText(timeStamp: _displayRunTime),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              AnimatedSize(
+                duration: context.motionDuration(_morphDuration),
+                curve: Easing.standardDecelerate,
+                alignment: Alignment.centerLeft,
+                child: isStart
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 10),
+                        child: suspend
+                            ? Text(
+                                appLocalizations.suspended,
+                                maxLines: 1,
+                                style: _runTimeTextStyle(
+                                  context,
+                                ).copyWith(color: ink),
+                              )
+                            : RunTimeText(timeStamp: _displayRunTime),
+                      )
+                    : const SizedBox(height: 24),
+              ),
+            ],
           ),
         ),
       ),

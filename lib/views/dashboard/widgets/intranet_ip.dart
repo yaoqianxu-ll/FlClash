@@ -1,64 +1,64 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 
+import '../prism_cards.dart';
 import 'dashboard_action_card.dart';
 
 class IntranetIP extends ConsumerWidget {
   const IntranetIP({super.key});
 
-  void _showInterfaceIpDialog() {
-    dialogs.showCommonDialog<void>(child: const _IntranetIpDialog());
+  void _showInterfaceIpDialog(BuildContext context) {
+    showFloatingDialog<void>(
+      context: context,
+      child: const _IntranetIpDialog(),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final localIp = ref.watch(localIpProvider);
     final titleColor = context.colorScheme.onSurfaceVariant;
     return SizedBox(
       height: getWidgetHeight(1),
       child: DashboardActionCard(
-        onPressed: _showInterfaceIpDialog,
-        onLongPress: _showInterfaceIpDialog,
-        leading: Icon(Symbols.devices, color: titleColor),
+        onPressed: () => _showInterfaceIpDialog(context),
+        onLongPress: () => _showInterfaceIpDialog(context),
+        leading: GlyphIcon(AppGlyphs.devices, size: 20, color: titleColor),
         title: appLocalizations.intranetIP,
-        actionIcon: Symbols.info,
+        actionGlyph: AppGlyphs.info,
         actionTooltip: appLocalizations.details(appLocalizations.intranetIP),
-        onActionPressed: _showInterfaceIpDialog,
-        child: Container(
-          padding: baseInfoEdgeInsets.copyWith(top: 0),
-          child: SizedBox(
-            height: globalState.measure.bodyMediumHeight + 2,
-            child: FadeThroughBox(
-              child: localIp != null
-                  ? TooltipText(
+        onActionPressed: () => _showInterfaceIpDialog(context),
+        child: SizedBox(
+          height: 24,
+          child: FadeThroughBox(
+            child: localIp != null
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TooltipText(
                       text: Text(
                         localIp.isNotEmpty
                             ? localIp
                             : appLocalizations.noNetwork,
-                        style: context.textTheme.bodyMedium?.toLight.adjustSize(
-                          1,
-                        ),
+                        style: dashboardCardValueOf(context),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    )
-                  : Container(
-                      padding: const EdgeInsets.all(2),
-                      child: const AspectRatio(
-                        aspectRatio: 1,
-                        child: CommonCircleLoading(),
-                      ),
                     ),
-            ),
+                  )
+                : const Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ActivityIndicator(size: 18),
+                  ),
           ),
         ),
       ),
@@ -82,50 +82,50 @@ class _IntranetIpDialogState extends State<_IntranetIpDialog> {
     String name,
     InternetAddress address,
     double nameWidth,
-    TextStyle? nameStyle,
+    TextStyle nameStyle,
   ) {
     final ip = address.address;
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      title: Row(
-        children: [
-          SizedBox(
-            width: nameWidth,
-            child: TooltipText(
-              text: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: nameStyle,
-              ),
+    return Row(
+      children: [
+        SizedBox(
+          width: nameWidth,
+          child: TooltipText(
+            text: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: nameStyle,
             ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: TooltipText(
-              text: Text(
-                ip,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: context.textTheme.bodyMedium?.toLight,
-              ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TooltipText(
+            text: Text(
+              ip,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: dashboardCardValueOf(context),
             ),
           ),
-        ],
-      ),
-      trailing: IconButton(
-        tooltip: context.appLocalizations.copy,
-        icon: const Icon(Symbols.content_copy, size: 14),
-        onPressed: ip.isNotEmpty ? () => copyText(context, ip) : null,
-      ),
+        ),
+        IconButton(
+          tooltip: currentAppLocalizations.copy,
+          onPressed: ip.isNotEmpty ? () => copyText(context, ip) : null,
+          icon: GlyphIcon(
+            AppGlyphs.copy,
+            size: 16,
+            color: context.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 
   double _getMaxNameWidth(
     List<NetworkInterface> items,
-    TextStyle? nameStyle,
+    TextStyle nameStyle,
     BoxConstraints constraints,
   ) {
     double maxWidth = 0;
@@ -142,11 +142,10 @@ class _IntranetIpDialogState extends State<_IntranetIpDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final nameStyle = context.textTheme.bodyMedium;
-    return CommonDialog(
+    final appLocalizations = currentAppLocalizations;
+    final nameStyle = AppTextStyle.subheadline.of(context);
+    return AlertDialog(
       title: appLocalizations.intranetIP,
-      maxWidth: 480,
       actions: [
         TextButton(
           onPressed: () {
@@ -164,7 +163,7 @@ class _IntranetIpDialogState extends State<_IntranetIpDialog> {
               if (snapshot.connectionState != ConnectionState.done) {
                 return const SizedBox(
                   height: 80,
-                  child: Center(child: CommonCircleLoading()),
+                  child: Center(child: ActivityIndicator()),
                 );
               }
               if (items.isEmpty) {

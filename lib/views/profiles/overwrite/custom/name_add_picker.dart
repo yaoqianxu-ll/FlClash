@@ -1,12 +1,33 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppCorner, BuildContextExtension, ColorExtension, TextStyleExtension;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/overwrite/overwrite.dart';
-import 'package:fl_clash/models/models.dart' hide FileInfo;
+import 'package:fl_clash/models/models.dart' hide FileInfo, IconButtonData;
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/widgets/widgets.dart'
+    hide
+        CommonCard,
+        Info,
+        InfoHeader,
+        PagedSheetRoute,
+        TooltipLabel,
+        commonProxyDecorator;
+import 'package:material_ui/material_ui.dart'
+    hide Card, IconButton, Scaffold;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide
+        AdaptiveSizeExt,
+        BaseNavigator,
+        DecorationListItem,
+        ItemPosition,
+        ItemPositionProvider,
+        NullStatus,
+        NullStatusSwitcher,
+        TooltipText,
+        commonDuration;
 
 class NameAddEntry {
   final String title;
@@ -97,12 +118,10 @@ class _NameAddPickerState extends ConsumerState<NameAddPicker>
               ),
             ),
             subtitle: subtitle == null ? null : Text(subtitle),
-            trailing: CommonMinIconButtonTheme(
-              child: IconButton.filledTonal(
-                tooltip: context.appLocalizations.add,
-                onPressed: onAdd,
-                icon: const Icon(Symbols.add, size: 18),
-              ),
+            trailing: IconButton(
+              tooltip: currentAppLocalizations.add,
+              onPressed: onAdd,
+              icon: const GlyphIcon(AppGlyphs.add),
             ),
           ),
         ),
@@ -120,7 +139,9 @@ class _NameAddPickerState extends ConsumerState<NameAddPicker>
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverToBoxAdapter(
-          child: InfoHeader(info: Info(label: section.label)),
+          child: InfoHeader(
+            info: Info(label: section.label, glyph: AppGlyphs.layers),
+          ),
         ),
       ),
       SliverList(
@@ -148,29 +169,33 @@ class _NameAddPickerState extends ConsumerState<NameAddPicker>
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final height = ref.sheetHeight(context, widget.heightFactor);
     final sections = widget
         .sectionsBuilder(context, ref)
         .where((section) => section.entries.isNotEmpty)
         .toList();
-    return SizedBox(
-      height: height,
-      child: AdaptiveSheetScaffold(
-        sheetTransparentToolBar: true,
-        title: widget.title,
-        body: NullStatusSwitcher(
-          isEmpty: sections.isEmpty,
-          nullStatus: NullStatus(label: appLocalizations.noData),
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: SizedBox(height: context.sheetTopPadding),
-              ),
-              for (var i = 0; i < sections.length; i++)
-                ..._buildSection(sections[i], i == sections.length - 1),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            ],
+    return PrismPageScope(
+      child: SizedBox(
+        height: height,
+        child: Scaffold(
+          title: widget.title,
+          body: NullStatusSwitcher(
+            isEmpty: sections.isEmpty,
+            nullStatus: NullStatus(
+              label: appLocalizations.noData,
+              illustration: NullStatusIllustration.data,
+            ),
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SizedBox(height: context.contentTopPadding),
+                ),
+                for (var i = 0; i < sections.length; i++)
+                  ..._buildSection(sections[i], i == sections.length - 1),
+                const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              ],
+            ),
           ),
         ),
       ),

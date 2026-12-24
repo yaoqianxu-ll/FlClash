@@ -1,9 +1,18 @@
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt,
+        commonDuration;
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/networking/common.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/widgets/details_dialog.dart';
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 List<Widget> buildZeroTierChildren({
   required BuildContext context,
@@ -12,7 +21,7 @@ List<Widget> buildZeroTierChildren({
   required Widget? statusErrorItem,
   required Widget? activationItem,
 }) {
-  final appLocalizations = context.appLocalizations;
+  final appLocalizations = currentAppLocalizations;
   final networkTitle = status.networkName.isNotEmpty
       ? status.networkName
       : details.networkId.isNotEmpty
@@ -41,20 +50,19 @@ List<Widget> buildZeroTierChildren({
       ),
   ];
   return [
-    generateSectionV3(
-      isFirst: true,
+    generateSection(
       items: [
         ?statusErrorItem,
         ?activationItem,
         if (status.authUrl.isNotEmpty)
           OverlayNetworkLoginItem(url: status.authUrl),
-        DecorationListItem(
-          leading: const Icon(Symbols.hub),
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.nodeGroup),
           title: Text(networkTitle),
           subtitle: status.networkName.isEmpty || details.networkId.isEmpty
               ? null
               : Text(details.networkId),
-          onPressed: networkItems.isEmpty
+          onTap: networkItems.isEmpty
               ? null
               : () {
                   dialogs.showCommonDialog(
@@ -67,7 +75,7 @@ List<Widget> buildZeroTierChildren({
         ),
       ],
     ),
-    generateSectionV3(
+    generateSection(
       title: appLocalizations.nodes,
       items: [
         _ZeroTierLocalNodeItem(details: details),
@@ -84,7 +92,7 @@ class _ZeroTierLocalNodeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final color = details.online
         ? context.colorScheme.primary
         : context.colorScheme.outline;
@@ -102,8 +110,8 @@ class _ZeroTierLocalNodeItem extends StatelessWidget {
           copyable: true,
         ),
     ];
-    return DecorationListItem(
-      leading: Icon(Symbols.devices, color: color),
+    return ListItem(
+      leading: GlyphIcon(AppGlyphs.devices, color: color),
       title: Text(
         details.node.isNotEmpty ? details.node : appLocalizations.local,
       ),
@@ -112,11 +120,11 @@ class _ZeroTierLocalNodeItem extends StatelessWidget {
           : Text(details.addresses.join('\n')),
       trailing: Text(
         appLocalizations.local,
-        style: context.textTheme.bodyMedium?.copyWith(
-          color: context.colorScheme.secondary,
-        ),
+        style: AppTextStyle.subheadline
+            .of(context)
+            .copyWith(color: context.colorScheme.secondary),
       ),
-      onPressed: items.isEmpty
+      onTap: items.isEmpty
           ? null
           : () {
               dialogs.showCommonDialog(
@@ -130,11 +138,11 @@ class _ZeroTierLocalNodeItem extends StatelessWidget {
   }
 }
 
-IconData _peerIcon(String role) {
+Glyph _peerGlyph(String role) {
   return switch (role.toLowerCase()) {
-    'planet' => Symbols.public,
-    'leaf' => Symbols.device_hub,
-    _ => Symbols.hub,
+    'planet' => AppGlyphs.layers,
+    'leaf' => AppGlyphs.nodeGroup,
+    _ => AppGlyphs.nodeGroup,
   };
 }
 
@@ -145,7 +153,7 @@ class _ZeroTierPeerItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final summary = [
       peer.role,
       peer.version,
@@ -180,20 +188,20 @@ class _ZeroTierPeerItem extends StatelessWidget {
           copyable: true,
         ),
     ];
-    return DecorationListItem(
-      leading: Icon(_peerIcon(peer.role), color: color),
+    return ListItem(
+      leading: GlyphIcon(_peerGlyph(peer.role), color: color),
       title: Text(peer.address),
       subtitle: summary.isEmpty ? null : Text(summary.join(' · ')),
       trailing: peer.latencyMs > 0
           ? Text(
               '${peer.latencyMs} ms',
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: getDelayColor(peer.latencyMs),
+              style: AppTextStyle.subheadline.of(context).copyWith(
+                color: color,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             )
           : null,
-      onPressed: () {
+      onTap: () {
         dialogs.showCommonDialog(
           child: DetailsDialog(
             title: appLocalizations.details(peer.address),

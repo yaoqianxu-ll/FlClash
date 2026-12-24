@@ -1,18 +1,25 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, BuildContextExtension, ColorExtension, AppCorner,
+        TextStyleExtension;
+import 'package:fl_clash/enum/enum.dart' hide ItemPosition;
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/views/profiles/age_key_generator.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/null_status_illustration.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:fl_clash/views/profiles/overwrite/overwrite.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/widgets/builder.dart';
+import 'package:fl_clash/widgets/subscription_info_view.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, commonDuration;
 
 import 'add.dart';
 import 'edit.dart';
@@ -26,22 +33,18 @@ class ProfilesView extends ConsumerStatefulWidget {
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
-  Function? applyConfigDebounce;
   bool _isUpdating = false;
-
-  @override
-  void initState() {
-    super.initState();
-  }
 
   void _handleShowAddExtendPage() {
     final pageContext = context;
     final navigatorContext = globalState.navigatorKey.currentState!.context;
     showExtend(
       navigatorContext,
-      builder: (context) => AdaptiveSheetScaffold(
-        title: context.appLocalizations.addProfile,
-        body: AddProfileView(context: context, editorContext: pageContext),
+      builder: (_) => PrismPageScope(
+        child: Scaffold(
+          title: currentAppLocalizations.addProfile,
+          body: AddProfileView(context: pageContext, editorContext: pageContext),
+        ),
       ),
     );
   }
@@ -51,7 +54,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       return;
     }
     _isUpdating = true;
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final List<UpdatingMessage> messages = [];
     final updateProfiles = profiles.map<Future>((profile) async {
@@ -74,64 +77,70 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
     _isUpdating = false;
   }
 
-  List<Widget> _buildActions(List<Profile> profiles) {
+  List<IconButtonData> _buildActions(List<Profile> profiles) {
     return profiles.isNotEmpty
         ? [
-            IconButton(
-              tooltip: context.appLocalizations.update,
+            IconButtonData(
+              glyph: AppGlyphs.sync,
+              tooltip: currentAppLocalizations.update,
               onPressed: () {
                 _updateProfiles(profiles);
               },
-              icon: const Icon(Symbols.sync),
             ),
-            IconButton(
-              tooltip: context.appLocalizations.profilesSort,
+            IconButtonData(
+              glyph: AppGlyphs.sort,
+              tooltip: currentAppLocalizations.profilesSort,
               onPressed: () {
-                showSheet(
-                  context: context,
+                showNestedSheet(
+                  context,
                   builder: (_) {
                     return ReorderableProfilesSheet(profiles: profiles);
                   },
                 );
               },
-              icon: const Icon(Symbols.sort),
-              iconSize: 26,
             ),
           ]
         : [];
   }
 
-  Widget _buildFAB() {
-    return CommonFloatingActionButton(
-      onPressed: _handleShowAddExtendPage,
-      icon: const Icon(Symbols.add),
-      label: context.appLocalizations.addProfile,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer(
-      builder: (_, ref, _) {
-        final appLocalizations = context.appLocalizations;
+      builder: (context, ref, _) {
+        final appLocalizations = currentAppLocalizations;
         final isLoading = ref.watch(loadingProvider(LoadingTag.profiles));
         final state = ref.watch(profilesStateProvider);
         final spacing = 14.mAp;
-        return CommonScaffold(
-          isLoading: isLoading,
-          title: appLocalizations.profiles,
-          floatingActionButton: _buildFAB(),
-          actions: _buildActions(state.profiles),
-          body: NullStatusSwitcher(
-            isEmpty: state.profiles.isEmpty,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullProfileDesc,
-              illustration: NullStatusIllustration.profile,
-            ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
+        final profiles = state.profiles;
+        return PrismPageScope(
+          child: Scaffold(
+            isLoading: isLoading,
+            title: appLocalizations.profiles,
+            primaryAction: profiles.isEmpty
+                ? null
+                : IconButtonData(
+                    glyph: AppGlyphs.addCircle,
+                    tooltip: appLocalizations.addProfile,
+                    onPressed: _handleShowAddExtendPage,
+                  ),
+            iconActions: _buildActions(profiles),
+            body: NullStatusSwitcher(
+              isEmpty: profiles.isEmpty,
+              nullStatus: NullStatus(
+                label: appLocalizations.nullProfileDesc,
+                illustration: NullStatusIllustration.profile,
+                action: TonalButton(
+                  size: TonalButtonSize.bar,
+                  glyph: AppGlyphs.addCircle,
+                  label: appLocalizations.addProfile,
+                  onPressed: _handleShowAddExtendPage,
+                ),
+              ),
+              child: _ProfilesGrid(
+                profiles: profiles,
+                currentProfileId: state.currentProfileId,
+                spacing: spacing,
+              ),
             ),
           ),
         );
@@ -147,28 +156,27 @@ class _ProfilesGrid extends ConsumerWidget {
     required this.spacing,
   });
 
-  static const _horizontalPadding = 16.0;
-
   final List<Profile> profiles;
   final int? currentProfileId;
   final double spacing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final horizontalPadding = context.listInsets.margin;
     return LayoutBuilder(
       builder: (_, constraints) {
         final columns = getProfilesColumns(
-          constraints.maxWidth - _horizontalPadding * 2,
+          constraints.maxWidth - horizontalPadding * 2,
           spacing: spacing,
           minItemWidth: profileItemMinWidth.ap,
         );
         return MasonryGridView.count(
           key: profilesStoreKey,
           padding: EdgeInsets.only(
-            left: _horizontalPadding,
-            right: _horizontalPadding,
-            top: 16,
-            bottom: 16 + BottomInsetScope.of(context),
+            left: horizontalPadding,
+            right: horizontalPadding,
+            top: context.contentTopPadding,
+            bottom: 16 + context.bottomInset,
           ),
           crossAxisCount: columns,
           mainAxisSpacing: spacing,
@@ -177,6 +185,7 @@ class _ProfilesGrid extends ConsumerWidget {
           itemBuilder: (context, index) {
             final profile = profiles[index];
             return ProfileItem(
+              key: ValueKey(profile.id),
               profile: profile,
               groupValue: currentProfileId,
               onChanged: (profileId) {
@@ -204,7 +213,7 @@ class ProfileItem extends ConsumerWidget {
 
   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
       confirmText: appLocalizations.delete,
@@ -226,25 +235,27 @@ class ProfileItem extends ConsumerWidget {
   }
 
   void _handleShowSubscriptionInfo(BuildContext context) {
+    final subscriptionInfo = profile.subscriptionInfo;
+    if (subscriptionInfo == null) {
+      return;
+    }
     unawaited(
       dialogs.showCommonDialog<void>(
         context: context,
         child: Builder(
           builder: (context) {
-            return CommonDialog(
-              backgroundColor: context.colorScheme.surfaceContainerLow,
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-              title: context.appLocalizations.subscriptionInfo,
+            return AlertDialog(
+              title: currentAppLocalizations.subscriptionInfo,
               actions: [
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: Text(context.appLocalizations.confirm),
+                  child: Text(currentAppLocalizations.confirm),
                 ),
               ],
               child: SubscriptionInfoDetailView(
-                subscriptionInfo: profile.subscriptionInfo!,
+                subscriptionInfo: subscriptionInfo,
               ),
             );
           },
@@ -265,59 +276,22 @@ class ProfileItem extends ConsumerWidget {
   void _handleShowEditExtendPage(BuildContext context) {
     showExtend(
       context,
-      builder: (context) => AdaptiveSheetScaffold(
-        title: context.appLocalizations.edit,
-        actions: [
-          IconButtonData(
-            icon: Symbols.key,
-            tooltip: context.appLocalizations.ageKeyGenerateTitle,
-            onPressed: () {
-              dialogs.showCommonDialog<void>(
-                child: const AgeKeyGeneratorDialog(),
-              );
-            },
-          ),
-        ],
-        body: EditProfileView(profile: profile, context: context),
-      ),
+      builder: (context) => EditProfileView(profile: profile, context: context),
     );
-  }
-
-  List<Widget> _buildUrlProfileInfo(BuildContext context) {
-    final subscriptionInfo = profile.subscriptionInfo;
-    return [
-      if (subscriptionInfo != null && subscriptionInfo.total > 0) ...[
-        SubscriptionInfoView(subscriptionInfo: subscriptionInfo),
-        const SizedBox(height: 6),
-      ],
-      LastUpdateTimeText(
-        lastUpdateDate: profile.lastUpdateDate,
-        style: context.textTheme.bodySmall?.toLighter,
-      ),
-    ];
-  }
-
-  List<Widget> _buildFileProfileInfo(BuildContext context) {
-    return [
-      LastUpdateTimeText(
-        lastUpdateDate: profile.lastUpdateDate,
-        style: context.textTheme.bodySmall?.toLighter,
-      ),
-    ];
   }
 
   Future<void> _handleCopyLink(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: profile.url));
     if (context.mounted) {
-      context.showNotifier(
-        context.appLocalizations.copySuccess,
+      dialogs.showNotifier(
+        currentAppLocalizations.copySuccess,
         level: MessageLevel.success,
       );
     }
   }
 
   Future<void> _handleExportFile(BuildContext context) async {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final res = await globalState.safeRun<bool>(() async {
       final mFile = await profile.file;
       final value = await picker.saveFile(
@@ -328,7 +302,7 @@ class ProfileItem extends ConsumerWidget {
       return true;
     }, title: appLocalizations.tip);
     if (res == true && context.mounted) {
-      context.showNotifier(
+      dialogs.showNotifier(
         appLocalizations.exportSuccess,
         level: MessageLevel.success,
       );
@@ -339,64 +313,64 @@ class ProfileItem extends ConsumerWidget {
     BaseNavigator.push(context, OverwriteView(profileId: id));
   }
 
-  List<CommonPopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
+  List<PopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
+    final appLocalizations = currentAppLocalizations;
     final isUrl = profile.type == ProfileType.url;
     final subscriptionInfo = profile.subscriptionInfo;
     final hasSubscriptionInfo =
         isUrl && subscriptionInfo != null && subscriptionInfo.total > 0;
     return [
-      CommonPopupMenuItem(
-        icon: Symbols.edit,
+      PopupMenuItem(
+        glyph: AppGlyphs.edit,
         label: appLocalizations.edit,
         onPressed: () {
           _handleShowEditExtendPage(context);
         },
       ),
-      CommonPopupMenuItem(
-        icon: Symbols.visibility,
+      PopupMenuItem(
+        glyph: AppGlyphs.eye,
         label: appLocalizations.preview,
         onPressed: () {
           _handlePreview(context);
         },
       ),
       if (isUrl)
-        CommonPopupMenuItem(
-          icon: Symbols.sync_alt_sharp,
+        PopupMenuItem(
+          glyph: AppGlyphs.sync,
           label: appLocalizations.sync,
           onPressed: () {
             updateProfile(ref);
           },
         ),
-      CommonPopupMenuItem(
-        icon: Symbols.emergency,
+      PopupMenuItem(
+        glyph: AppGlyphs.moreCircle,
         label: appLocalizations.more,
         subItems: [
-          CommonPopupMenuItem(
-            icon: Symbols.extension,
+          PopupMenuItem(
+            glyph: AppGlyphs.puzzle,
             label: appLocalizations.override,
             onPressed: () {
               _handlePushGenProfilePage(context, profile.id);
             },
           ),
           if (hasSubscriptionInfo)
-            CommonPopupMenuItem(
-              icon: Symbols.data_usage,
+            PopupMenuItem(
+              glyph: AppGlyphs.dataUsage,
               label: appLocalizations.subscriptionInfo,
               onPressed: () {
                 _handleShowSubscriptionInfo(context);
               },
             ),
           if (isUrl)
-            CommonPopupMenuItem(
-              icon: Symbols.content_copy,
+            PopupMenuItem(
+              glyph: AppGlyphs.copy,
               label: appLocalizations.copyLink,
               onPressed: () {
                 _handleCopyLink(context);
               },
             ),
-          CommonPopupMenuItem(
-            icon: Symbols.file_copy,
+          PopupMenuItem(
+            glyph: AppGlyphs.export,
             label: appLocalizations.exportFile,
             onPressed: () {
               _handleExportFile(context);
@@ -404,9 +378,9 @@ class ProfileItem extends ConsumerWidget {
           ),
         ],
       ),
-      CommonPopupMenuItem(
+      PopupMenuItem(
         danger: true,
-        icon: Symbols.delete,
+        glyph: AppGlyphs.delete,
         label: appLocalizations.delete,
         onPressed: () {
           _handleDeleteProfile(context, ref);
@@ -415,106 +389,76 @@ class ProfileItem extends ConsumerWidget {
     ];
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return CommonPopupBox(
-      key: const ValueKey('menu'),
-      popupBuilder: (_) => CommonPopupMenu(items: _menuItems(context, ref)),
-      targetBuilder: (open) {
-        BuildContext? menuButtonContext;
+  String _subtitle() {
+    final info = profile.type == ProfileType.url
+        ? profile.subscriptionInfo
+        : null;
+    if (info != null && info.total > 0) {
+      final used = info.upload + info.download;
+      return '${used.traffic.show} / ${info.total.traffic.show}';
+    }
+    final appLocalizations = currentAppLocalizations;
+    return switch (profile.type) {
+      ProfileType.url => appLocalizations.remote,
+      ProfileType.file => appLocalizations.local,
+    };
+  }
 
-        void openMenu() {
-          open(targetContext: menuButtonContext);
-        }
-
-        return GestureDetector(
-          onSecondaryTapDown: (_) {
-            openMenu();
-          },
-          child: CommonCard(
-            enterActionsOnRight: true,
-            radius: AppCorner.xl,
-            isSelected: profile.id == groupValue,
-            onPressed: () {
-              onChanged(profile.id);
-            },
-            onLongPress: openMenu,
-            child: ListItem(
-              key: Key(profile.id.toString()),
-              horizontalTitleGap: 8,
-              minVerticalPadding: 12,
-              padding: const EdgeInsets.only(left: 16, right: 6),
-              trailing: SizedBox(
-                height: 48,
-                width: 48,
-                child: Consumer(
-                  builder: (context, ref, _) {
-                    final isUpdating = ref.watch(
-                      isUpdatingProvider(profile.updatingKey),
-                    );
-                    return FadeThroughBox(
-                      alignment: Alignment.center,
-                      child: isUpdating
-                          ? const Center(
-                              key: ValueKey('loading'),
-                              child: SizedBox.square(
-                                dimension: 24,
-                                child: CommonCircleLoading(),
-                              ),
-                            )
-                          : Builder(
-                              builder: (buttonContext) {
-                                menuButtonContext = buttonContext;
-                                return IconButton(
-                                  tooltip: context.appLocalizations.more,
-                                  onPressed: () {
-                                    open(targetContext: buttonContext);
-                                  },
-                                  icon: const Icon(Symbols.more_vert),
-                                );
-                              },
-                            ),
-                    );
-                  },
-                ),
-              ),
-              title: _ProfileCardTitle(
-                profile: profile,
-                info: switch (profile.type) {
-                  ProfileType.file => _buildFileProfileInfo(context),
-                  ProfileType.url => _buildUrlProfileInfo(context),
-                },
-              ),
-              tileTitleAlignment: ListTileTitleAlignment.top,
+  Widget _buildTrailing(BuildContext context, {required bool isUpdating}) {
+    return AnimatedSwitcher(
+      duration: context.motionDuration(commonDuration),
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: AlignmentDirectional.centerEnd,
+        children: [...previousChildren, ?currentChild],
+      ),
+      child: isUpdating
+          ? const ActivityIndicator(key: ValueKey('updating'), size: 24)
+          : LastUpdateTimeText(
+              key: const ValueKey('lastUpdate'),
+              lastUpdateDate: profile.lastUpdateDate,
+              style: AppTextStyle.footnote.of(context).toLighter,
             ),
-          ),
-        );
-      },
     );
   }
-}
-
-class _ProfileCardTitle extends StatelessWidget {
-  const _ProfileCardTitle({required this.profile, required this.info});
-
-  final Profile profile;
-  final List<Widget> info;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          profile.realLabel,
-          style: context.textTheme.titleMedium,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
+    final isSelected = profile.id == groupValue;
+    return ContextMenuRegion(
+      menuBuilder: isUpdating ? null : (context) => _menuItems(context, ref),
+      child: Card(
+        enterActionsOnRight: true,
+        radius: AppCorner.xl,
+        isSelected: isSelected,
+        onPressed: () {
+          onChanged(profile.id);
+        },
+        child: ListItem(
+          key: Key(profile.id.toString()),
+          minVerticalPadding: 12,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              _buildTrailing(context, isUpdating: isUpdating),
+              if (isSelected) const SelectionBadge(size: 24),
+            ],
+          ),
+          title: Text(
+            profile.realLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.headline.of(context),
+          ),
+          subtitle: Text(
+            _subtitle(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyle.footnote.of(context).toLighter,
+          ),
         ),
-        const SizedBox(height: 6),
-        ...info,
-      ],
+      ),
     );
   }
 }
@@ -569,13 +513,13 @@ class _ReorderableProfilesSheetState
   Widget _buildItem(int index) {
     final position = ItemPosition.get(index, profiles.length);
     final profile = profiles[index];
-    return ItemPositionProvider(
+    return ReorderDragStartListener(
       key: Key(profile.id.toString()),
-      position: position,
-      child: ReorderableDelayedDragStartListener(
-        index: index,
+      index: index,
+      child: ItemPositionProvider(
+        position: position,
         child: DecorationListItem(
-          trailing: const Icon(Symbols.drag_handle),
+          trailing: SortHandle(index: index),
           title: Text(profile.realLabel),
         ),
       ),
@@ -589,25 +533,18 @@ class _ReorderableProfilesSheetState
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return AdaptiveSheetScaffold(
-      sheetTransparentToolBar: true,
-      actions: [
-        IconButtonData(
-          icon: Symbols.check,
-          onPressed: _handleSave,
-          tooltip: context.appLocalizations.save,
-        ),
-      ],
-      body: ReorderableListView.builder(
-        buildDefaultDragHandles: false,
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-          top: context.sheetTopPadding,
-          bottom:
-              32 +
-              (SheetProvider.of(context)?.type == SheetType.bottomSheet
-                  ? 0.0
-                  : MediaQuery.paddingOf(context).bottom),
+    final appLocalizations = currentAppLocalizations;
+    return Scaffold(
+      title: appLocalizations.profilesSort,
+      confirmationAction: IconButtonData(
+        glyph: AppGlyphs.check,
+        tooltip: appLocalizations.save,
+        onPressed: _handleSave,
+      ),
+      body: PrismReorderableListView(
+        padding: context.listInsets.page(
+          top: context.contentTopPadding,
+          bottom: 32 + context.bottomInset,
         ),
         proxyDecorator: (child, index, animation) {
           return commonProxyDecorator(_buildItem(index), index, animation);
@@ -622,7 +559,6 @@ class _ReorderableProfilesSheetState
         },
         itemCount: profiles.length,
       ),
-      title: appLocalizations.profilesSort,
     );
   }
 }

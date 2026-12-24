@@ -9,15 +9,19 @@ import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/views/dashboard/widgets/memory_info.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/donut_chart.dart';
-import 'package:fl_clash/widgets/dialog.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/test_app.dart';
+
+Finder _cardAction(Glyph glyf) => find.byWidgetPredicate(
+  (widget) => widget is GlyphIcon && widget.glyph == glyf,
+);
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
@@ -60,7 +64,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Symbols.info));
+    await tester.tap(_cardAction(AppGlyphs.info));
     await tester.pumpAndSettle();
     expect(
       tester.getCenter(find.text('Clean up')).dx,
@@ -69,16 +73,16 @@ void main() {
     verify(() => core.getMemory()).called(1);
     await tester.tap(find.text('Clean up'));
     await tester.pump();
-    final button = find.widgetWithText(TextButton, 'Clean up');
-    expect(tester.widget<TextButton>(button).onPressed, isNull);
+    final button = find.widgetWithText(prism.TextButton, 'Clean up');
+    expect(tester.widget<prism.TextButton>(button).onPressed, isNull);
     await tester.tap(button);
     verify(() => core.forceGc()).called(1);
     gc.complete(true);
     await tester.pump();
     await tester.pump();
     verify(() => core.getMemory()).called(1);
-    expect(tester.widget<TextButton>(button).onPressed, isNotNull);
-    expect(find.byType(CommonDialog), findsOneWidget);
+    expect(tester.widget<prism.TextButton>(button).onPressed, isNotNull);
+    expect(find.byType(prism.AlertDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -107,7 +111,7 @@ void main() {
           ),
         );
         await tester.pump();
-        await tester.tap(find.byIcon(Symbols.info));
+        await tester.tap(_cardAction(AppGlyphs.info));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Clean up'));
         await tester.pump();
@@ -123,7 +127,7 @@ void main() {
         if (!closeBeforeCompletion) {
           expect(
             tester
-                .widget<TextButton>(find.widgetWithText(TextButton, 'Clean up'))
+                .widget<TextButton>(find.widgetWithText(prism.TextButton, 'Clean up'))
                 .onPressed,
             isNotNull,
           );
@@ -159,7 +163,7 @@ void main() {
           ),
         );
         await tester.pump();
-        await tester.tap(find.byIcon(Symbols.info));
+        await tester.tap(_cardAction(AppGlyphs.info));
         await tester.pumpAndSettle();
         expect(find.byTooltip('Hide'), findsOneWidget);
         expect(
@@ -170,8 +174,8 @@ void main() {
           hasLength(1),
         );
 
-        await tester.ensureVisible(find.byIcon(Symbols.visibility));
-        await tester.tap(find.byIcon(Symbols.visibility));
+        await tester.ensureVisible(_cardAction(AppGlyphs.eye));
+        await tester.tap(_cardAction(AppGlyphs.eye));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 150));
         final hiding = _memoryChartPainter(tester);
@@ -222,8 +226,8 @@ void main() {
         expect(find.text('66.7%'), findsOneWidget);
         expect(find.text('0.0%'), findsNothing);
 
-        await tester.ensureVisible(find.byIcon(Symbols.visibility_off));
-        await tester.tap(find.byIcon(Symbols.visibility_off));
+        await tester.ensureVisible(_cardAction(AppGlyphs.eyeOff));
+        await tester.tap(_cardAction(AppGlyphs.eyeOff));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 150));
         final showing = _memoryChartPainter(tester);
@@ -283,7 +287,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Symbols.info));
+    await tester.tap(_cardAction(AppGlyphs.info));
     await tester.pumpAndSettle();
 
     final chart = tester.widget<DonutChart>(find.byType(DonutChart));

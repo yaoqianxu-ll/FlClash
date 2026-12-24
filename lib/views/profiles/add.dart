@@ -1,18 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, BuildContextExtension, ColorExtension, AppCorner,
+        TextStyleExtension;
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/pages/scan.dart';
-import 'package:fl_clash/state.dart';
 import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/profiles/age_key_generator.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/widgets/input.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart' as mui;
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, InputDialog, commonDuration;
 
 class AddProfileView extends ConsumerWidget {
   final BuildContext context;
@@ -55,7 +62,7 @@ class AddProfileView extends ConsumerWidget {
   }
 
   Future<void> _createProfile(BuildContext context, WidgetRef ref) async {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final name = await dialogs.showCommonDialog<String>(
       child: InputDialog(
@@ -122,29 +129,33 @@ class AddProfileView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     return ListView(
+      padding: EdgeInsets.only(
+        top: context.contentTopPadding,
+        bottom: 16 + context.bottomInset,
+      ),
       children: [
         ListItem(
-          leading: const Icon(Symbols.qr_code_sharp),
+          leading: const GlyphIcon(AppGlyphs.qrCode),
           title: Text(appLocalizations.qrcode),
           subtitle: Text(appLocalizations.qrcodeDesc),
           onTap: () => _toScan(ref),
         ),
         ListItem(
-          leading: const Icon(Symbols.note_add_sharp),
+          leading: const GlyphIcon(AppGlyphs.listAdd),
           title: Text(appLocalizations.newProfile),
           subtitle: Text(appLocalizations.newProfileDesc),
           onTap: () => _createProfile(context, ref),
         ),
         ListItem(
-          leading: const Icon(Symbols.upload_file_sharp),
+          leading: const GlyphIcon(AppGlyphs.importFile),
           title: Text(appLocalizations.file),
           subtitle: Text(appLocalizations.fileDesc),
           onTap: () => _handleAddProfileFormFile(ref),
         ),
         ListItem(
-          leading: const Icon(Symbols.cloud_download_sharp),
+          leading: const GlyphIcon(AppGlyphs.cloudDownload),
           title: Text(appLocalizations.url),
           subtitle: Text(appLocalizations.urlDesc),
           onTap: () => _toAdd(ref),
@@ -164,7 +175,7 @@ class URLFormDialog extends StatefulWidget {
 class _URLFormDialogState extends State<URLFormDialog> {
   final _urlController = TextEditingController();
   final _ageSecretKeyController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<mui.FormState>();
   bool _obscureAgeSecretKey = true;
 
   void _handleAddProfileFormURL() {
@@ -202,14 +213,15 @@ class _URLFormDialogState extends State<URLFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return CommonDialog(
-      title: appLocalizations.importFromURL,
+    final appLocalizations = currentAppLocalizations;
+    return PrismPageScope(
+      child: AlertDialog(
+        title: appLocalizations.importFromURL,
       actions: [
         IconButton(
           tooltip: appLocalizations.ageKeyGenerateTitle,
           onPressed: _showAgeKeyGenerator,
-          icon: const Icon(Symbols.key),
+          icon: const GlyphIcon(AppGlyphs.key),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -220,14 +232,18 @@ class _URLFormDialogState extends State<URLFormDialog> {
           child: Text(appLocalizations.submit),
         ),
       ],
-      child: SizedBox(
-        width: 300,
-        child: Form(
+      // The form is still a Material one, whose TextField needs a Material
+      // ancestor the prism dialog has not.
+      child: mui.Material(
+        type: mui.MaterialType.transparency,
+        child: SizedBox(
+          width: 300,
+          child: mui.Form(
           key: _formKey,
           child: Wrap(
             runSpacing: 16,
             children: [
-              TextFormField(
+              mui.TextFormField(
                 autofocus: true,
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.done,
@@ -236,12 +252,12 @@ class _URLFormDialogState extends State<URLFormDialog> {
                 maxLines: 5,
                 inputFormatters: TextInputLimits.limit(TextInputLimits.url),
                 controller: _urlController,
-                decoration: InputDecoration(
+                decoration: mui.InputDecoration(
                   labelText: appLocalizations.url,
-                  suffixIcon: IconButton(
+                  suffixIcon: mui.IconButton(
                     tooltip: appLocalizations.paste,
                     onPressed: _pasteUrlFromClipboard,
-                    icon: const Icon(Symbols.content_paste),
+                    icon: const mui.Icon(Symbols.content_paste),
                   ),
                 ),
                 validator: (value) {
@@ -254,14 +270,14 @@ class _URLFormDialogState extends State<URLFormDialog> {
                   return null;
                 },
               ),
-              TextFormField(
+              mui.TextFormField(
                 controller: _ageSecretKeyController,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _handleAddProfileFormURL(),
                 obscureText: _obscureAgeSecretKey,
-                decoration: InputDecoration(
+                decoration: mui.InputDecoration(
                   labelText: appLocalizations.ageSecretKeyOptional,
-                  suffixIcon: IconButton(
+                  suffixIcon: mui.IconButton(
                     tooltip: _obscureAgeSecretKey
                         ? appLocalizations.showPassword
                         : appLocalizations.hidePassword,
@@ -270,7 +286,7 @@ class _URLFormDialogState extends State<URLFormDialog> {
                         _obscureAgeSecretKey = !_obscureAgeSecretKey;
                       });
                     },
-                    icon: Icon(
+                    icon: mui.Icon(
                       _obscureAgeSecretKey
                           ? Symbols.visibility
                           : Symbols.visibility_off,
@@ -289,6 +305,8 @@ class _URLFormDialogState extends State<URLFormDialog> {
           ),
         ),
       ),
+      ),
+    ),
     );
   }
 }

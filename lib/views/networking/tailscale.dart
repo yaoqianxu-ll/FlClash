@@ -1,10 +1,22 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt,
+        commonDuration;
 import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/networking/common.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/widgets/details_dialog.dart';
+import 'package:fl_clash/widgets/fade_box.dart';
+import 'package:fl_clash/widgets/loading.dart';
+import 'package:fl_clash/views/networking/prism_record.dart';
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/prism_ui.dart' hide FadeThroughBox;
 
 List<Widget> buildTailscaleChildren({
   required BuildContext context,
@@ -16,7 +28,7 @@ List<Widget> buildTailscaleChildren({
   required Widget? statusErrorItem,
   required Widget? activationItem,
 }) {
-  final appLocalizations = context.appLocalizations;
+  final appLocalizations = currentAppLocalizations;
   final localNodes = details.nodes.where((node) => node.self).toList();
   final peers = details.nodes.where((node) => !node.self).toList();
 
@@ -42,10 +54,9 @@ List<Widget> buildTailscaleChildren({
         onLogout: details.authKeyConfigured ? null : onLogout,
       ),
     if (details.health.isNotEmpty)
-      DecorationListItem(
-        invalid: true,
-        leading: Icon(
-          Symbols.health_and_safety,
+      ListItem(
+        leading: GlyphIcon(
+          AppGlyphs.warning,
           color: context.colorScheme.error,
         ),
         title: Text(appLocalizations.tailscaleHealthWarnings),
@@ -53,11 +64,9 @@ List<Widget> buildTailscaleChildren({
       ),
   ];
   return [
-    if (statusItems.isNotEmpty)
-      generateSectionV3(isFirst: true, items: statusItems),
-    generateSectionV3(
+    if (statusItems.isNotEmpty) generateSection(items: statusItems),
+    generateSection(
       title: appLocalizations.nodes,
-      isFirst: statusItems.isEmpty,
       items: [
         for (final node in localNodes) buildNode(node),
         for (final node in peers) buildNode(node),
@@ -85,14 +94,11 @@ String _tailscaleNodeDisplayName(TailscaleNode node, String magicDnsSuffix) {
   return node.id;
 }
 
-IconData _nodeIcon(String os) {
+Glyph _nodeGlyph(String os) {
   return switch (os.toLowerCase()) {
-    'android' => Symbols.android,
-    'chrome' => Symbols.laptop_chromebook,
-    'ios' || 'macos' || 'tvos' => Symbols.laptop_mac,
-    'linux' => Symbols.terminal,
-    'windows' => Symbols.desktop_windows,
-    _ => Symbols.device_unknown,
+    'android' => AppGlyphs.devices,
+    'chrome' || 'linux' || 'windows' => AppGlyphs.computer,
+    _ => AppGlyphs.devices,
   };
 }
 
@@ -109,25 +115,24 @@ class _AccountItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return DecorationListItem(
-      leading: const Icon(Symbols.account_circle),
+    final appLocalizations = currentAppLocalizations;
+    return ListItem(
+      leading: const GlyphIcon(AppGlyphs.account),
       title: Text(appLocalizations.account),
       subtitle: Text(
         tailnetName.isNotEmpty ? tailnetName : appLocalizations.signedIn,
       ),
       trailing: onLogout == null
           ? null
-          : FilledButton.tonalIcon(
-              onPressed: busy ? null : onLogout,
-              icon: busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CommonCircleLoading(),
-                    )
-                  : const Icon(Symbols.logout),
-              label: Text(appLocalizations.signOut),
+          : busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CommonCircleLoading(),
+            )
+          : TonalButton(
+              label: appLocalizations.signOut,
+              glyph: AppGlyphs.power,
+              onPressed: onLogout,
             ),
     );
   }
@@ -174,24 +179,28 @@ class _TailscaleNodeItemState extends State<_TailscaleNodeItem> {
             : _latencyMs == null
             ? IconButton(
                 key: const ValueKey('idle'),
-                tooltip: context.appLocalizations.delayTest,
+                tooltip: currentAppLocalizations.delayTest,
                 onPressed: onTap,
-                icon: const Icon(Symbols.bolt),
+                icon: const GlyphIcon(AppGlyphs.bolt),
               )
-            : TextButton(
+            : PressSurface(
                 key: ValueKey(_latencyMs),
+                fill: const Color(0x00000000),
+                shape: AppShape.sm,
                 onPressed: onTap,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                child: Text(
-                  '$_latencyMs ms',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    color: getDelayColor(_latencyMs!),
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    '$_latencyMs ms',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTextStyle.subheadline.of(context).copyWith(
+                      color: context.colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
@@ -218,7 +227,7 @@ class _TailscaleNodeItemState extends State<_TailscaleNodeItem> {
       }
     } catch (error) {
       if (mounted) {
-        context.showSnackBar(error.toString());
+        prismShowError(context, error.toString());
       }
     } finally {
       if (mounted) {
@@ -244,7 +253,7 @@ class _TailscaleNodeItemState extends State<_TailscaleNodeItem> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final node = widget.node;
     final summary = [
       if (node.os.isNotEmpty) _osTitleCase(node.os),
@@ -253,24 +262,26 @@ class _TailscaleNodeItemState extends State<_TailscaleNodeItem> {
     final color = node.online
         ? context.colorScheme.primary
         : context.colorScheme.onSurfaceVariant;
-    return DecorationListItem(
-      leading: Icon(_nodeIcon(node.os), color: color),
+    return ListItem(
+      leading: GlyphIcon(_nodeGlyph(node.os), color: color),
       title: Text(widget.displayName),
       subtitle: summary.isEmpty ? null : Text(summary.join(' · ')),
       trailing: node.self
           ? Text(
               appLocalizations.local,
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: context.colorScheme.secondary,
-              ),
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: context.colorScheme.secondary),
             )
           : node.online
           ? _buildDelayText(context)
           : Text(
               appLocalizations.offline,
-              style: context.textTheme.bodyMedium?.copyWith(color: color),
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: color),
             ),
-      onPressed: () {
+      onTap: () {
         dialogs.showCommonDialog(
           child: _TailscaleNodeDetailsDialog(
             node: node,
@@ -293,7 +304,7 @@ class _TailscaleNodeDetailsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final labels = [
       node.online ? appLocalizations.online : appLocalizations.offline,
       if (node.active) appLocalizations.tailscaleActive,

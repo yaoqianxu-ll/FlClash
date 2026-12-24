@@ -15,9 +15,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 import '../helpers/test_database_providers.dart';
+
+/// A button found by the tooltip the kit shows over it.
+Finder _tooltip(String message) => find.byWidgetPredicate(
+  (widget) => widget is prism.Tooltip && widget.message == message,
+);
 
 class _Core extends Mock implements CoreHandlerInterface {}
 
@@ -119,10 +125,10 @@ void main() {
       ),
     );
     await pumpView(tester);
-    await tester.tap(find.byTooltip('Query rules'));
+    await tester.tap(_tooltip('Query rules'));
     await tester.pumpAndSettle();
     expect(find.byType(RuleQueryDialog), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).first, 'example.com');
+    await tester.enterText(find.byType(prism.TextFormField).first, 'example.com');
     await tester.tap(find.text('Query'));
     await tester.pumpAndSettle();
     verify(() => core.queryRule(params)).called(1);
@@ -266,12 +272,12 @@ void main() {
         () => core.getExternalProvider('ads'),
       ).thenAnswer((_) async => provider.copyWith(count: 25));
       await pumpView(tester, width: 360);
-      await tester.tap(find.byTooltip('Sync: ads').first);
+      await tester.tap(_tooltip('Sync: ads').first);
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
-      for (final button in tester.widgetList<IconButton>(
+      for (final button in tester.widgetList<prism.IconButton>(
         find.byWidgetPredicate(
-          (widget) => widget is IconButton && widget.tooltip == 'Sync: ads',
+          (widget) => widget is prism.IconButton && widget.tooltip == 'Sync: ads',
         ),
       )) {
         expect(button.onPressed, isNull);
@@ -302,18 +308,18 @@ void main() {
       () => core.updateExternalProvider('ads'),
     ).thenThrow(Exception('download failed'));
     await pumpView(tester);
-    await tester.tap(find.byTooltip('Sync: ads').first);
+    await tester.tap(_tooltip('Sync: ads').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('download failed'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       tester
-          .widget<IconButton>(
+          .widget<prism.IconButton>(
             find
                 .byWidgetPredicate(
                   (widget) =>
-                      widget is IconButton && widget.tooltip == 'Sync: ads',
+                      widget is prism.IconButton && widget.tooltip == 'Sync: ads',
                 )
                 .first,
           )
@@ -334,7 +340,7 @@ void main() {
     ) async {
       seedRuleProvider(type: type, vehicle: vehicle);
       await pumpView(tester);
-      expect(find.byTooltip('Sync: ads'), findsNothing);
+      expect(_tooltip('Sync: ads'), findsNothing);
       await closeView(tester);
     });
   }
@@ -351,7 +357,7 @@ void main() {
       () => core.getExternalProvider('ads'),
     ).thenAnswer((_) async => provider);
     await pumpView(tester);
-    await tester.tap(find.byTooltip('Sync: ads').first);
+    await tester.tap(_tooltip('Sync: ads').first);
     await tester.pump();
     await closeView(tester);
     response.complete('');
@@ -379,7 +385,7 @@ void main() {
       ),
     );
     final statistics = tester.getRect(find.text('Hits 12 · Misses 0'));
-    final toggle = tester.getRect(find.byType(Switch));
+    final toggle = tester.getRect(find.byType(prism.Switch));
     expect(statistics.right, closeTo(toggle.right, 0.01));
     expect(statistics.bottom, lessThan(toggle.top));
     for (final query in ['direct', 'domain', 'EXAMPLE']) {
@@ -412,15 +418,15 @@ void main() {
         () => core.setRuleDisabled(any()),
       ).thenAnswer((_) => response.future);
       await pumpView(tester);
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pump();
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+      expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isFalse);
+      expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).onChanged, isNotNull);
       expect(find.byType(LinearProgressIndicator), findsNothing);
       verifyNever(() => core.setRuleDisabled(any()));
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pump();
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(LinearProgressIndicator), findsNothing);
       verify(() => core.setRuleDisabled(rule.toDisabledParams(true))).called(1);
@@ -429,8 +435,8 @@ void main() {
       ).thenAnswer((_) async => [rule.copyWith(disabled: true)]);
       response.complete(true);
       await tester.pumpAndSettle();
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+      expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isFalse);
+      expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).onChanged, isNotNull);
       await closeView(tester);
     },
   );
@@ -440,12 +446,12 @@ void main() {
   ) async {
     when(() => core.setRuleDisabled(any())).thenAnswer((_) async => false);
     await pumpView(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(prism.Switch));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(find.textContaining('Could not change the rule.'), findsOneWidget);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
-    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isTrue);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).onChanged, isNotNull);
     verify(() => core.getRules()).called(2);
     await closeView(tester);
   });
@@ -456,23 +462,23 @@ void main() {
     final response = Completer<bool>();
     when(() => core.setRuleDisabled(any())).thenAnswer((_) => response.future);
     await pumpView(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(prism.Switch));
     await tester.pump(const Duration(milliseconds: 600));
     verify(() => core.setRuleDisabled(rule.toDisabledParams(true))).called(1);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(prism.Switch));
     await tester.pump(const Duration(milliseconds: 600));
     verifyNever(() => core.setRuleDisabled(rule.toDisabledParams(false)));
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isTrue);
     response.complete(true);
     await tester.pumpAndSettle();
     verify(() => core.setRuleDisabled(rule.toDisabledParams(false))).called(1);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isTrue);
     await closeView(tester);
   });
 
   testWidgets('disposal cancels a debounced switch change', (tester) async {
     await pumpView(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(prism.Switch));
     await closeView(tester);
     await tester.pump(const Duration(seconds: 1));
     verifyNever(() => core.setRuleDisabled(any()));
@@ -486,12 +492,12 @@ void main() {
       () => core.setRuleDisabled(any()),
     ).thenThrow(Exception('rule failure'));
     await pumpView(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(prism.Switch));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(find.textContaining('rule failure'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).onChanged, isNotNull);
     await closeView(tester);
   });
 
@@ -545,7 +551,7 @@ void main() {
       tester.getTopLeft(find.text('Domain(example.com)', findRichText: true)),
       position,
     );
-    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).onChanged, isNotNull);
     response.complete([rule.copyWith(hitCount: 25)]);
     await tester.pump();
     await tester.pump();
@@ -569,14 +575,14 @@ void main() {
     when(
       () => core.getRules(),
     ).thenAnswer((_) async => [rule.copyWith(disabled: true)]);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(prism.Switch));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isFalse);
     response.complete([rule]);
     await tester.pump();
     await tester.pump();
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isFalse);
     await closeView(tester);
   });
 

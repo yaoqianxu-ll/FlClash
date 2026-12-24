@@ -1,13 +1,15 @@
 import 'dart:math';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/donut_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:prism_ui/prism_ui.dart';
 
+import '../prism_cards.dart';
 import 'dashboard_action_card.dart';
 import 'traffic_details.dart';
 
@@ -15,27 +17,22 @@ class TrafficUsage extends StatelessWidget {
   const TrafficUsage({super.key});
 
   void _showDetails(BuildContext context) {
-    dialogs.showCommonDialog<void>(
-      context: context,
-      child: const TrafficDetails(),
-    );
+    showFloatingDialog<void>(context: context, child: const TrafficDetails());
   }
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
+    final color = context.colorScheme.onSurfaceVariant;
     return SizedBox(
       height: getWidgetHeight(2),
       child: RepaintBoundary(
         child: DashboardActionCard(
           onPressed: () => _showDetails(context),
           onLongPress: () => _showDetails(context),
-          leading: Icon(
-            Symbols.data_usage,
-            color: context.colorScheme.onSurfaceVariant,
-          ),
+          leading: GlyphIcon(AppGlyphs.dataUsage, size: 20, color: color),
           title: appLocalizations.trafficUsage,
-          actionIcon: Symbols.info,
+          actionGlyph: AppGlyphs.info,
           actionTooltip: appLocalizations.details(
             appLocalizations.trafficUsage,
           ),
@@ -64,10 +61,11 @@ class _TrafficUsageBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final upColor = globalState.theme.darken3PrimaryContainer;
-    final downColor = globalState.theme.darken2SecondaryContainer;
+    final colorScheme = context.colorScheme;
+    final upColor = colorScheme.primary;
+    final downColor = colorScheme.secondary;
     return Padding(
-      padding: baseInfoEdgeInsets.copyWith(top: 0),
+      padding: const EdgeInsets.only(left: 28),
       child: Column(
         mainAxisSize: MainAxisSize.max,
         mainAxisAlignment: MainAxisAlignment.end,
@@ -82,12 +80,14 @@ class _TrafficUsageBody extends StatelessWidget {
             ),
           ),
           _TrafficDataItem(
-            icon: Icon(Symbols.arrow_upward, color: upColor, size: 14),
+            glyph: AppGlyphs.arrowUp,
+            glyphColor: upColor,
             value: up,
           ),
           const SizedBox(height: 8),
           _TrafficDataItem(
-            icon: Icon(Symbols.arrow_downward, color: downColor, size: 14),
+            glyph: AppGlyphs.arrowDown,
+            glyphColor: downColor,
             value: down,
           ),
         ],
@@ -144,8 +144,8 @@ class _TrafficLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    final labelStyle = context.textTheme.bodySmall;
+    final appLocalizations = currentAppLocalizations;
+    final labelStyle = dashboardCardNoteOf(context);
     return LayoutBuilder(
       builder: (_, container) {
         final uploadLabel = _label(appLocalizations.upload, labelStyle);
@@ -155,7 +155,7 @@ class _TrafficLegend extends StatelessWidget {
         final maxLabelWidth = max(uploadSize.width, downloadSize.width);
         if (maxLabelWidth + 24 > container.maxWidth ||
             uploadSize.height + downloadSize.height + 4 > container.maxHeight) {
-          return Container();
+          return const SizedBox.shrink();
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,7 +181,7 @@ class _TrafficLegend extends StatelessWidget {
     return size;
   }
 
-  Text _label(String text, TextStyle? style) {
+  Text _label(String text, TextStyle style) {
     return Text(
       maxLines: 1,
       text,
@@ -205,7 +205,10 @@ class _LegendEntry extends StatelessWidget {
         Container(
           width: 20,
           height: 8,
-          decoration: ShapeDecoration(color: color, shape: AppShape.full),
+          decoration: ShapeDecoration(
+            color: color,
+            shape: AppShape.all(AppCorner.full),
+          ),
         ),
         const SizedBox(width: 4),
         label,
@@ -215,37 +218,39 @@ class _LegendEntry extends StatelessWidget {
 }
 
 class _TrafficDataItem extends StatelessWidget {
-  const _TrafficDataItem({required this.icon, required this.value});
+  const _TrafficDataItem({
+    required this.glyph,
+    required this.glyphColor,
+    required this.value,
+  });
 
-  final Icon icon;
+  final Glyph glyph;
+  final Color glyphColor;
   final num value;
 
   @override
   Widget build(BuildContext context) {
+    final style = dashboardCardNoteOf(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       mainAxisSize: MainAxisSize.max,
       children: [
-        Flexible(
-          flex: 1,
+        Expanded(
           child: Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.start,
             children: [
-              icon,
+              GlyphIcon(glyph, size: 14, color: glyphColor),
               const SizedBox(width: 8),
               Flexible(
-                flex: 1,
                 child: Text(
                   value.traffic.value,
-                  style: context.textTheme.bodySmall,
+                  style: style,
                   maxLines: 1,
                 ),
               ),
             ],
           ),
         ),
-        Text(value.traffic.unit, style: context.textTheme.bodySmall?.toLighter),
+        Text(value.traffic.unit, style: style),
       ],
     );
   }

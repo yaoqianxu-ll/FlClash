@@ -1,217 +1,169 @@
-import 'dart:math';
-
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' hide commonDuration;
+
+import '../prism_cards.dart';
+
+Glyph outboundModeGlyphOf(Mode mode) => switch (mode) {
+  Mode.rule => AppGlyphs.rules,
+  Mode.global => AppGlyphs.proxies,
+  Mode.direct => AppGlyphs.target,
+};
+
+void _changeMode(Mode mode, WidgetRef ref) {
+  if (ref.read(patchClashConfigProvider).mode == mode) {
+    return;
+  }
+  ref.read(setupActionProvider.notifier).changeMode(mode);
+}
 
 class OutboundMode extends ConsumerWidget {
   const OutboundMode({super.key});
 
-  void _handleChangeMode(Mode mode, WidgetRef ref) {
-    ref.read(setupActionProvider.notifier).changeMode(mode);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
-    final height = getWidgetHeight(2);
-    return SizedBox(
-      height: height,
-      child: Consumer(
-        builder: (_, ref, _) {
-          final mode = ref.watch(
-            patchClashConfigProvider.select((state) => state.mode),
-          );
-          return Theme(
-            data: Theme.of(context).copyWith(
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              hoverColor: Colors.transparent,
-            ),
-            child: CommonCard(
-              radius: AppCorner.lg,
-              onPressed: () {},
-              skipTraversal: true,
-              info: Info(
-                label: appLocalizations.outboundMode,
-                iconData: Symbols.call_split_sharp,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 12),
-                child: RadioGroup<Mode>(
-                  groupValue: mode,
-                  onChanged: (value) {
-                    if (value == null) {
-                      return;
-                    }
-                    _handleChangeMode(value, ref);
-                  },
-                  child: _ModeRadioList(
-                    onSelect: (item) {
-                      _handleChangeMode(item, ref);
-                    },
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+    final appLocalizations = currentAppLocalizations;
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
     );
-  }
-}
-
-class _ModeRadioList extends StatelessWidget {
-  const _ModeRadioList({required this.onSelect});
-
-  final void Function(Mode mode) onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (_, constraints) {
-        final minTileHeight = min(
-          constraints.maxHeight / 3,
-          globalState.measure.bodyMediumHeight + 16,
-        );
-        return Column(
-          mainAxisSize: MainAxisSize.max,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.start,
+    return SizedBox(
+      height: getWidgetHeight(2),
+      child: DashboardCard(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final item in Mode.values)
-              ListItem.radio(
-                horizontalTitleGap: 8,
-                tileTitleAlignment: ListTileTitleAlignment.center,
-                minTileHeight: minTileHeight,
-                minVerticalPadding: 0,
-                padding: EdgeInsets.only(left: 12.ap, right: 16.ap),
-                onTap: () {
-                  onSelect(item);
-                },
-                value: item,
-                title: Text(
-                  item.label,
-                  style: Theme.of(context).textTheme.bodyMedium?.toSoftBold,
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: DashboardCardHeader(
+                glyph: AppGlyphs.split,
+                title: appLocalizations.outboundMode,
               ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class OutboundModeV2 extends StatelessWidget {
-  const OutboundModeV2({super.key});
-
-  void _handleChangeMode(Mode mode, WidgetRef ref) {
-    ref.read(setupActionProvider.notifier).changeMode(mode);
-  }
-
-  Color _getTextColor(BuildContext context, Mode mode) {
-    return switch (mode) {
-      Mode.rule => context.colorScheme.onSecondaryContainer,
-      Mode.global => context.colorScheme.onPrimaryContainer,
-      Mode.direct => context.colorScheme.onTertiaryContainer,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final height = getWidgetHeight(1);
-    return SizedBox(
-      height: height,
-      child: CommonCard(
-        radius: AppCorner.lg,
-        child: Consumer(
-          builder: (_, ref, _) {
-            final mode = ref.watch(
-              patchClashConfigProvider.select((state) => state.mode),
-            );
-            final thumbColor = switch (mode) {
-              Mode.rule => context.colorScheme.secondaryContainer,
-              Mode.global => globalState.theme.darken3PrimaryContainer,
-              Mode.direct => context.colorScheme.tertiaryContainer,
-            };
-            return LayoutBuilder(
-              builder: (_, constraints) {
-                return Column(
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final item in Mode.values)
                     Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        constraints: const BoxConstraints.expand(),
-                        child: CommonTabBar<Mode>(
-                          children: {
-                            for (final item in Mode.values)
-                              item: _ModeTab(
-                                label: item.label,
-                                height: height - 8.ap - 24,
-                                color: item == mode
-                                    ? _getTextColor(context, item)
-                                    : null,
-                              ),
-                          },
-                          padding: const EdgeInsets.symmetric(horizontal: 0),
-                          groupValue: mode,
-                          onValueChanged: (value) {
-                            if (value == null) {
-                              return;
-                            }
-                            _handleChangeMode(value, ref);
-                          },
-                          thumbColor: thumbColor,
+                      child: ListItem<void>(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        leading: GlyphIcon(
+                          outboundModeGlyphOf(item),
+                          size: 20,
+                          color: item == mode
+                              ? context.colorScheme.primary
+                              : context.colorScheme.onSurfaceVariant,
                         ),
+                        title: Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyle.subheadline.of(
+                            context,
+                            emphasized: item == mode,
+                          ),
+                        ),
+                        trailing: item == mode
+                            ? GlyphIcon(
+                                AppGlyphs.check,
+                                size: 18,
+                                color: context.colorScheme.primary,
+                              )
+                            : null,
+                        onTap: () => _changeMode(item, ref),
                       ),
                     ),
-                    Container(
-                      color: thumbColor.opacity50,
-                      height: 8.ap,
-                      width: constraints.maxWidth,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ModeTab extends StatelessWidget {
-  const _ModeTab({
-    required this.label,
-    required this.height,
-    required this.color,
-  });
-
-  final String label;
-  final double height;
-  final Color? color;
+class OutboundModeV2 extends ConsumerWidget {
+  const OutboundModeV2({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(),
-      height: height,
-      padding: const EdgeInsets.all(4),
-      child: Text(
-        label,
-        style: Theme.of(
-          context,
-        ).textTheme.titleSmall?.adjustSize(1).copyWith(color: color),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = currentAppLocalizations;
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
+    final tone = SurfaceLevel.block.colorOf(context.colorScheme);
+    final style = AppTextStyle.footnote.of(context, emphasized: true);
+    return SizedBox(
+      height: getWidgetHeight(1),
+      child: DashboardCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          spacing: 12,
+          children: [
+            GlyphIcon(
+              AppGlyphs.split,
+              size: 18,
+              color: context.colorScheme.onSurfaceVariant,
+            ),
+            Flexible(
+              child: TooltipText(
+                text: Text(
+                  appLocalizations.outboundMode,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: dashboardCardTitleOf(context),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ConnectedButtonGroup(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, item) in Mode.values.indexed)
+                    Expanded(
+                      child: ConnectedButton(
+                        selected: item == mode,
+                        first: index == 0,
+                        last: index == Mode.values.length - 1,
+                        outer: AppCorner.lg - 8,
+                        inner: 8,
+                        background: tone,
+                        semanticLabel: item.label,
+                        onTap: () => _changeMode(item, ref),
+                        builder: (foreground) => Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 6,
+                          children: [
+                            GlyphIcon(
+                              outboundModeGlyphOf(item),
+                              size: 16,
+                              color: foreground,
+                            ),
+                            Flexible(
+                              child: Text(
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.copyWith(color: foreground),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

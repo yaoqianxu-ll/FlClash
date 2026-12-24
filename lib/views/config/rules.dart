@@ -1,13 +1,12 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/clash_config.dart';
-import 'package:fl_clash/models/state.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' hide BuildContextExtension;
 
 class AddedRulesView extends ConsumerStatefulWidget {
   const AddedRulesView({super.key});
@@ -67,110 +66,103 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
     final appLocalizations = context.appLocalizations;
     final rules = ref.watch(globalRulesProvider).value ?? [];
     final selectedRules = ref.watch(itemsProvider(_key));
-    return CommonPopScope(
-      canPop: selectedRules.isEmpty,
-      onPop: (_) {
-        if (selectedRules.isNotEmpty) {
-          ref.read(itemsProvider(_key).notifier).value = {};
-          return false;
-        }
-        Navigator.of(context).pop();
-        return false;
-      },
-
-      child: CommonScaffold(
-        title: appLocalizations.addedRules,
-        editState: AppBarEditState(
-          editCount: selectedRules.length,
-          onExit: () {
+    return PrismPageScope(
+      child: PopGuard(
+        onPop: (_) {
+          if (selectedRules.isNotEmpty) {
             ref.read(itemsProvider(_key).notifier).value = {};
-          },
-        ),
-        actions: [
-          if (selectedRules.isNotEmpty)
-            CommonMinIconButtonTheme(
-              child: IconButton.filledTonal(
-                tooltip: context.appLocalizations.delete,
-                onPressed: _handleDelete,
-                icon: const Icon(Symbols.delete),
-              ),
+            return false;
+          }
+          Navigator.of(context).pop();
+          return false;
+        },
+
+        child: Scaffold(
+          title: appLocalizations.addedRules,
+          actions: [
+            IconButton(
+              tooltip: appLocalizations.add,
+              onPressed: selectedRules.isEmpty ? _handleAddOrUpdate : null,
+              icon: const GlyphIcon(AppGlyphs.addCircle),
             ),
-          CommonMinFilledButtonTheme(
-            child: selectedRules.isNotEmpty
-                ? FilledButton(
+          ],
+          selectionActions: selectedRules.isNotEmpty
+              ? [
+                  IconButtonData(
+                    glyph: AppGlyphs.delete,
+                    tooltip: appLocalizations.delete,
+                    onPressed: _handleDelete,
+                  ),
+                  IconButtonData(
+                    glyph: AppGlyphs.selectAll,
+                    tooltip: appLocalizations.selectAll,
                     onPressed: _handleSelectAll,
-                    child: Text(appLocalizations.selectAll),
-                  )
-                : FilledButton.tonal(
-                    onPressed: () {
-                      _handleAddOrUpdate();
-                    },
-                    child: Text(appLocalizations.add),
                   ),
-          ),
-        ],
-        body: NullStatusSwitcher(
-          isEmpty: rules.isEmpty,
-          nullStatus: NullStatus(
-            label: appLocalizations.nullTip(appLocalizations.rule),
-            illustration: NullStatusIllustration.rules,
-          ),
-          child: ReorderableList(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              16 + MediaQuery.viewPaddingOf(context).bottom,
+                ]
+              : const [],
+          body: NullStatusSwitcher(
+            isEmpty: rules.isEmpty,
+            nullStatus: NullStatus(
+              label: appLocalizations.nullTip(appLocalizations.rule),
+              illustration: Illustration.search,
             ),
-            itemBuilder: (context, index) {
-              final rule = rules[index];
-              final position = ItemPosition.get(index, rules.length);
-              return ReorderableDelayedDragStartListener(
-                key: ObjectKey(rule),
-                index: index,
-                child: ItemPositionProvider(
-                  position: position,
-                  child: RuleItem(
-                    hasMatch: true,
-                    isEditing: selectedRules.isNotEmpty,
-                    rule: rule,
-                    isSelected: selectedRules.contains(rule.id),
-                    onSelected: () {
-                      _handleSelected(rule.id);
-                    },
-                    onEdit: (Rule rule) {
-                      _handleAddOrUpdate(rule);
-                    },
+            child: PrismReorderableListView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              itemBuilder: (context, index) {
+                final rule = rules[index];
+                final position = ItemPosition.get(index, rules.length);
+                return ReorderDragStartListener(
+                  key: ObjectKey(rule),
+                  index: index,
+                  child: ItemPositionProvider(
+                    position: position,
+                    child: RuleItem(
+                      hasMatch: true,
+                      isEditing: selectedRules.isNotEmpty,
+                      rule: rule,
+                      isSelected: selectedRules.contains(rule.id),
+                      onSelected: () {
+                        _handleSelected(rule.id);
+                      },
+                      onEdit: (Rule rule) {
+                        _handleAddOrUpdate(rule);
+                      },
+                    ),
                   ),
-                ),
-              );
-            },
-            proxyDecorator: (child, index, animation) {
-              final rule = rules[index];
-              final position = ItemPosition.get(index, rules.length);
-              return commonProxyDecorator(
-                ItemPositionProvider(
-                  position: position,
-                  child: RuleItem(
-                    hasMatch: true,
-                    isEditing: selectedRules.isNotEmpty,
-                    rule: rule,
-                    isSelected: selectedRules.contains(rule.id),
-                    onSelected: () {
-                      _handleSelected(rule.id);
-                    },
-                    onEdit: (Rule rule) {
-                      _handleAddOrUpdate(rule);
-                    },
+                );
+              },
+              proxyDecorator: (child, index, animation) {
+                final rule = rules[index];
+                final position = ItemPosition.get(index, rules.length);
+                return commonProxyDecorator(
+                  ItemPositionProvider(
+                    position: position,
+                    child: RuleItem(
+                      hasMatch: true,
+                      isEditing: selectedRules.isNotEmpty,
+                      rule: rule,
+                      isSelected: selectedRules.contains(rule.id),
+                      onSelected: () {
+                        _handleSelected(rule.id);
+                      },
+                      onEdit: (Rule rule) {
+                        _handleAddOrUpdate(rule);
+                      },
+                    ),
                   ),
-                ),
-                index,
-                animation,
-              );
-            },
-            itemExtent: ruleItemHeight,
-            itemCount: rules.length,
-            onReorderItem: ref.read(globalRulesProvider.notifier).order,
+                  index,
+                  animation,
+                );
+              },
+              itemExtent: ruleItemHeight,
+              itemCount: rules.length,
+              onReorderItem: ref.read(globalRulesProvider.notifier).order,
+            ),
           ),
         ),
       ),

@@ -6,10 +6,12 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/views/config/tun_advanced.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/widgets/config_item.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 typedef _VpnUpdate<T> = VpnProps Function(VpnProps state, T value);
 
@@ -70,7 +72,7 @@ class NetworkResetButton extends ConsumerWidget {
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith(tun: defaultTun));
       },
-      icon: const Icon(Symbols.replay),
+      icon: const GlyphIcon(AppGlyphs.undo),
     );
   }
 }
@@ -733,15 +735,12 @@ class NetworkListView extends ConsumerWidget {
       ),
     );
     final leadingVpn = system.isAndroid;
-    return ListView(
-      padding: sectionPagePadding,
+    return SectionsView(
       children: [
-        if (leadingVpn)
-          generateSectionV3(isFirst: true, items: const [VPNItem()]),
+        if (leadingVpn) generateSection(items: const [VPNItem()]),
         if (system.isMobile)
-          generateSectionV3(
+          generateSection(
             title: 'VPN',
-            isFirst: !leadingVpn,
             items: [
               const VpnSystemProxyItem(),
               const BypassDomainItem(),
@@ -751,14 +750,12 @@ class NetworkListView extends ConsumerWidget {
             ],
           ),
         if (system.isDesktop)
-          generateSectionV3(
+          generateSection(
             title: appLocalizations.system,
-            isFirst: true,
             items: const [SystemProxyItem(), BypassDomainItem()],
           ),
-        generateSectionV3(
+        generateSection(
           title: appLocalizations.options,
-          isFirst: !system.isMobile && !system.isDesktop,
           items: networkOptionsItems(
             isDesktop: system.isDesktop,
             isMacOS: system.isMacOS,
@@ -769,7 +766,7 @@ class NetworkListView extends ConsumerWidget {
           ),
         ),
         if (system.isIOS)
-          generateSectionV3(
+          generateSection(
             title: appLocalizations.networkExtension,
             items: [
               const IncludeAllNetworksItem(),

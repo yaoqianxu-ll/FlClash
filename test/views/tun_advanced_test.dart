@@ -1,18 +1,51 @@
+import 'package:fl_clash/common/measure.dart';
+import 'package:fl_clash/common/prism_scope.dart';
+import 'package:fl_clash/common/theme.dart';
+import 'package:fl_clash/common/ui_localizations.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/views/config/tun_advanced.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/widgets/widgets.dart' hide ListItem;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
-import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+
+/// A config row, whatever type argument the row was built with.
+final _rows = find.byWidgetPredicate((widget) => widget is ListItem);
+
+/// `TestApp` with the kit's own strings registered at the app root, as
+/// `lib/application.dart` does. A row's input dialog opens on the root
+/// navigator, above the page's `PrismPageScope`, and reads them there.
+Widget _app(Widget child) {
+  return MaterialApp(
+    navigatorKey: globalState.navigatorKey,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      AppUiLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
+    supportedLocales: AppLocalizations.delegate.supportedLocales,
+    builder: (context, child) {
+      globalState.measure = Measure.of(context, 1);
+      globalState.theme = CommonTheme.of(context, 1);
+      // ignore: deprecated_member_use
+      return MaterialUiCompatibilityBridge(
+        child: IconTheme(data: Theme.of(context).iconTheme, child: child!),
+      );
+    },
+    home: child,
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,27 +73,31 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    // The page watches both, so a state a test wrote before pumping it is
+    // still there when the first frame is built.
+    container.listen(patchClashConfigProvider, (_, _) {});
+    container.listen(networkSettingProvider, (_, _) {});
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: TestApp(child: Scaffold(body: child)),
+        child: _app(PrismPageScope(child: Scaffold(body: child))),
       ),
     );
     await tester.pumpAndSettle();
   }
 
   Future<void> pickOption(WidgetTester tester, String label) async {
-    await tester.tap(find.byType(ListTile).first);
+    await tester.tap(_rows.first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(label).last);
     await tester.pumpAndSettle();
   }
 
   Future<void> submitInput(WidgetTester tester, String text) async {
-    await tester.tap(find.byType(ListTile).first);
+    await tester.tap(_rows.first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), text);
+    await tester.enterText(find.byType(prism.TextFormField), text);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Submit'));
     await tester.pumpAndSettle();
@@ -78,7 +115,13 @@ void main() {
             writeTun(ref, (tun) => tun.copyWith(gso: value)),
       ),
     );
-    expect(find.text('Follow profile'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _rows.first,
+        matching: find.text('Follow profile'),
+      ),
+      findsOneWidget,
+    );
 
     await pickOption(tester, 'Enabled');
     expect(readTun().gso, isTrue);
@@ -150,7 +193,7 @@ void main() {
         );
     await pump(tester, const TunAdvancedResetButton());
 
-    await tester.tap(find.byType(IconButton));
+    await tester.tap(find.byType(prism.IconButton));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Confirm'));
     await tester.pumpAndSettle();
@@ -173,7 +216,7 @@ void main() {
     await pump(tester, const TunAutoRouteItem());
     expect(container.read(networkSettingProvider).desktopAutoRoute, isTrue);
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(prism.Switch));
     await tester.pumpAndSettle();
 
     expect(container.read(networkSettingProvider).desktopAutoRoute, isFalse);
@@ -188,7 +231,7 @@ void main() {
 
     await pump(tester, const RouteAddressItem(followsRouteMode: false));
 
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(_rows, findsOneWidget);
   });
 
   group('network options placement', () {

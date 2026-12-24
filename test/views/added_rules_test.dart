@@ -4,13 +4,22 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/rules.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 import '../helpers/test_database_providers.dart';
+
+/// An action button, which the kit draws as a glyth tooltipped [label].
+Finder _action(String label) => find.byWidgetPredicate(
+  (widget) => widget is prism.Tooltip && widget.message == label,
+);
+
+final _deleteAction = _action(currentAppLocalizations.delete);
+final _selectAllAction = _action(currentAppLocalizations.selectAll);
+final _addTooltip = _action(currentAppLocalizations.add);
 
 class _RecordingGlobalRules extends TestGlobalRules {
   _RecordingGlobalRules(super.initial);
@@ -66,14 +75,14 @@ void main() {
   testWidgets('shows the empty state without any rule', (tester) async {
     await pumpRules(tester, const []);
 
-    expect(find.byType(NullStatus), findsOneWidget);
-    expect(find.text(currentAppLocalizations.add), findsOneWidget);
+    expect(find.byType(prism.NullStatus), findsOneWidget);
+    expect(_addTooltip, findsOneWidget);
   });
 
   testWidgets('lists every rule when the store is populated', (tester) async {
     await pumpRules(tester, [_rule(1, 'a.com'), _rule(2, 'b.com')]);
 
-    expect(find.byType(NullStatus), findsNothing);
+    expect(find.byType(prism.NullStatus), findsNothing);
     expect(find.text('a.com'), findsOneWidget);
     expect(find.text('b.com'), findsOneWidget);
   });
@@ -81,13 +90,13 @@ void main() {
   testWidgets('checking a rule enters selection mode', (tester) async {
     await pumpRules(tester, [_rule(1, 'a.com'), _rule(2, 'b.com')]);
 
-    expect(find.text(currentAppLocalizations.selectAll), findsNothing);
+    expect(_selectAllAction, findsNothing);
 
     await tester.tap(find.byType(CommonCheckBox).first);
     await tester.pumpAndSettle();
 
-    expect(find.text(currentAppLocalizations.selectAll), findsOneWidget);
-    expect(find.byIcon(Symbols.delete), findsOneWidget);
+    expect(_selectAllAction, findsOneWidget);
+    expect(_deleteAction, findsOneWidget);
   });
 
   testWidgets('select all covers every rule and toggles back off', (
@@ -97,10 +106,10 @@ void main() {
 
     await tester.tap(find.byType(CommonCheckBox).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(currentAppLocalizations.selectAll));
+    await tester.tap(_selectAllAction);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Symbols.delete));
+    await tester.tap(_deleteAction);
     await tester.pumpAndSettle();
     await tester.tap(find.text(currentAppLocalizations.confirm));
     await tester.pumpAndSettle();
@@ -115,13 +124,13 @@ void main() {
 
     await tester.tap(find.byType(CommonCheckBox).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Symbols.delete));
+    await tester.tap(_deleteAction);
     await tester.pumpAndSettle();
     await tester.tap(find.text(currentAppLocalizations.cancel));
     await tester.pumpAndSettle();
 
     expect(rules.deleted, isEmpty);
-    expect(find.text(currentAppLocalizations.selectAll), findsOneWidget);
+    expect(_selectAllAction, findsOneWidget);
   });
 
   testWidgets('deleting only removes the selected rule', (tester) async {
@@ -129,7 +138,7 @@ void main() {
 
     await tester.tap(find.byType(CommonCheckBox).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Symbols.delete));
+    await tester.tap(_deleteAction);
     await tester.pumpAndSettle();
     await tester.tap(find.text(currentAppLocalizations.confirm));
     await tester.pumpAndSettle();

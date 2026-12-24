@@ -1,12 +1,13 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 
+import '../prism_cards.dart';
 import 'dashboard_action_card.dart';
 
 class NetworkDetection extends ConsumerWidget {
@@ -42,14 +43,13 @@ class NetworkDetection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final networkDetection = ref.watch(networkDetectionProvider);
     final ipInfo = networkDetection.ipInfo;
     final isLoading = networkDetection.isLoading;
-    final emojiTextStyle = context.textTheme.titleMedium?.toLight.copyWith(
-      fontFamily: FontFamily.twEmoji.value,
-      height: 1,
-    );
+    final emojiTextStyle = AppTextStyle.title3
+        .of(context)
+        .copyWith(fontFamily: FontFamily.twEmoji.value, height: 1);
     final titleColor = context.colorScheme.onSurfaceVariant;
     return SizedBox(
       height: getWidgetHeight(1),
@@ -66,50 +66,48 @@ class NetworkDetection extends ConsumerWidget {
                   style: emojiTextStyle,
                 ),
               )
-            : Icon(Symbols.network_check, color: titleColor),
+            : GlyphIcon(AppGlyphs.locate, size: 20, color: titleColor),
         title: appLocalizations.networkDetection,
-        actionIcon: networkDetection.isIpVisible
-            ? Symbols.visibility
-            : Symbols.visibility_off,
+        actionGlyph: networkDetection.isIpVisible
+            ? AppGlyphs.eye
+            : AppGlyphs.eyeOff,
         actionTooltip: networkDetection.isIpVisible
             ? appLocalizations.hide
             : appLocalizations.show,
         onActionPressed: ipInfo != null
             ? ref.read(networkDetectionProvider.notifier).toggleIpVisibility
             : null,
-        child: Container(
-          padding: baseInfoEdgeInsets.copyWith(top: 0),
-          child: SizedBox(
-            height: globalState.measure.bodyMediumHeight + 2,
-            child: FadeThroughBox(
-              child: ipInfo != null
-                  ? TooltipText(
+        child: SizedBox(
+          height: 24,
+          child: FadeThroughBox(
+            child: ipInfo != null
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TooltipText(
                       text: Text(
                         _getIpText(ipInfo.ip, networkDetection.isIpVisible),
-                        style: context.textTheme.bodyMedium?.toLight.adjustSize(
-                          1,
-                        ),
+                        style: dashboardCardValueOf(context),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    )
-                  : isLoading == false && ipInfo == null
-                  ? Text(
+                    ),
+                  )
+                : isLoading == false && ipInfo == null
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
                       appLocalizations.timeout,
-                      style: context.textTheme.bodyMedium
-                          ?.copyWith(color: Colors.red)
-                          .adjustSize(1),
+                      style: dashboardCardValueOf(
+                        context,
+                      ).copyWith(color: context.colorScheme.error),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                    )
-                  : Container(
-                      padding: const EdgeInsets.all(2),
-                      child: const AspectRatio(
-                        aspectRatio: 1,
-                        child: CommonCircleLoading(),
-                      ),
                     ),
-            ),
+                  )
+                : const Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ActivityIndicator(size: 18),
+                  ),
           ),
         ),
       ),

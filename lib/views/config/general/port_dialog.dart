@@ -174,21 +174,6 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
     return null;
   }
 
-  Widget _buildField(_PortField field, AppLocalizations appLocalizations) {
-    return TextFormField(
-      keyboardType: TextInputType.number,
-      maxLines: 1,
-      minLines: 1,
-      inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.port),
-      controller: field.controller,
-      onFieldSubmitted: (_) {
-        _handleUpdate();
-      },
-      decoration: InputDecoration(labelText: field.label(appLocalizations)),
-      validator: (value) => validatePort(field, value, appLocalizations),
-    );
-  }
-
   @override
   void dispose() {
     _mixedPortController.dispose();
@@ -202,60 +187,71 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return CommonDialog(
+    final mixedIssue = validatePort(
+      _fields.first,
+      _fields.first.controller.text,
+      appLocalizations,
+    );
+    return AlertDialog(
       title: appLocalizations.port,
+      hasFields: true,
       actions: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              tooltip: _isMore
-                  ? context.appLocalizations.showLess
-                  : context.appLocalizations.showMore,
-              onPressed: _handleMore,
-              icon: CommonExpandIcon(expand: _isMore),
-            ),
-            Row(
-              spacing: 8,
-              children: [
-                TextButton(
-                  onPressed: _handleReset,
-                  child: Text(appLocalizations.reset),
-                ),
-                TextButton(
-                  onPressed: Navigator.of(context).pop,
-                  child: Text(appLocalizations.cancel),
-                ),
-                TextButton(
-                  onPressed: _handleUpdate,
-                  child: Text(appLocalizations.submit),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-      child: Form(
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        key: _formKey,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: AnimatedSize(
-            duration: context.motionDuration(midDuration),
-            curve: Easing.standard,
-            alignment: Alignment.topCenter,
-            child: Column(
-              spacing: 16,
-              children: [
-                _buildField(_fields.first, appLocalizations),
-                if (_isMore)
-                  ..._fields
-                      .skip(1)
-                      .map((field) => _buildField(field, appLocalizations)),
-              ],
-            ),
+        TextButton(
+          onPressed: _handleMore,
+          child: Text(
+            _isMore ? appLocalizations.showLess : appLocalizations.showMore,
           ),
         ),
+        TextButton(
+          onPressed: _handleReset,
+          child: Text(appLocalizations.reset),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(appLocalizations.cancel),
+        ),
+        TextButton(
+          onPressed: _handleUpdate,
+          child: Text(appLocalizations.submit),
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          ConfigDialogField(
+            controller: _fields.first.controller,
+            hintText: _fields.first.label(appLocalizations),
+            keyboardType: TextInputType.number,
+            maxLength: TextInputLimits.port,
+            inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.port),
+            textInputAction: TextInputAction.next,
+            errorText: mixedIssue,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _handleUpdate(),
+          ),
+          if (_isMore)
+            for (final field in _fields.skip(1))
+              ConfigDialogField(
+                controller: field.controller,
+                hintText: field.label(appLocalizations),
+                keyboardType: TextInputType.number,
+                maxLength: TextInputLimits.port,
+                inputFormatters: TextInputLimits
+                    .digitsOnly(TextInputLimits.port),
+                textInputAction: field == _fields.last
+                    ? TextInputAction.done
+                    : TextInputAction.next,
+                errorText: validatePort(
+                  field,
+                  field.controller.text,
+                  appLocalizations,
+                ),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _handleUpdate(),
+              ),
+        ],
       ),
     );
   }

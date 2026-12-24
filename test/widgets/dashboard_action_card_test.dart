@@ -6,14 +6,18 @@ import 'package:fl_clash/views/dashboard/widgets/intranet_ip.dart';
 import 'package:fl_clash/views/dashboard/widgets/memory_info.dart';
 import 'package:fl_clash/views/dashboard/widgets/network_detection.dart';
 import 'package:fl_clash/views/dashboard/widgets/traffic_usage.dart';
-import 'package:fl_clash/widgets/dialog.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
+
+Finder _actionGlyph(Glyph glyf) => find.byWidgetPredicate(
+  (widget) => widget is GlyphIcon && widget.glyph == glyf,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -74,15 +78,15 @@ void main() {
       await tester.pump();
 
       final l10n = tester.element(find.byType(MemoryInfo)).appLocalizations;
-      final cards = <({Type type, String title, IconData icon})>[
-        (type: MemoryInfo, title: l10n.memoryInfo, icon: Symbols.info),
+      final cards = <({Type type, String title, Glyph glyf})>[
+        (type: MemoryInfo, title: l10n.memoryInfo, glyf: AppGlyphs.info),
         (
           type: NetworkDetection,
           title: l10n.networkDetection,
-          icon: Symbols.visibility,
+          glyf: AppGlyphs.eye,
         ),
-        (type: TrafficUsage, title: l10n.trafficUsage, icon: Symbols.info),
-        (type: IntranetIP, title: l10n.intranetIP, icon: Symbols.info),
+        (type: TrafficUsage, title: l10n.trafficUsage, glyf: AppGlyphs.info),
+        (type: IntranetIP, title: l10n.intranetIP, glyf: AppGlyphs.info),
       ];
 
       double? expectedEndOffset;
@@ -93,10 +97,10 @@ void main() {
         final cardFinder = find.byType(card.type);
         final buttonFinder = find.descendant(
           of: cardFinder,
-          matching: find.byType(IconButton),
+          matching: find.byType(prism.IconButton),
         );
         expect(buttonFinder, findsOneWidget);
-        final button = tester.widget<IconButton>(buttonFinder);
+        final button = tester.widget<prism.IconButton>(buttonFinder);
         expect(button.tooltip, isNotNull);
         expect(button.tooltip, isNotEmpty);
 
@@ -106,10 +110,10 @@ void main() {
 
         final iconFinder = find.descendant(
           of: buttonFinder,
-          matching: find.byIcon(card.icon),
+          matching: _actionGlyph(card.glyf),
         );
         expect(iconFinder, findsOneWidget);
-        final iconWidget = tester.widget<Icon>(iconFinder);
+        final iconWidget = tester.widget<GlyphIcon>(iconFinder);
         expectedIconSize ??= iconWidget.size;
         expect(iconWidget.size, expectedIconSize);
 
@@ -131,7 +135,7 @@ void main() {
 
       final eyeButton = find.descendant(
         of: find.byType(NetworkDetection),
-        matching: find.byType(IconButton),
+        matching: find.byType(prism.IconButton),
       );
       expect(container.read(networkDetectionProvider).isIpVisible, isTrue);
       await tester.tap(eyeButton);
@@ -140,11 +144,11 @@ void main() {
 
       final intranetButton = find.descendant(
         of: find.byType(IntranetIP),
-        matching: find.byType(IconButton),
+        matching: find.byType(prism.IconButton),
       );
       await tester.tap(intranetButton);
       await tester.pumpAndSettle();
-      expect(find.byType(CommonDialog), findsOneWidget);
+      expect(find.text(l10n.confirm), findsOneWidget);
 
       await tester.tap(find.text(l10n.confirm));
       await tester.pumpAndSettle();

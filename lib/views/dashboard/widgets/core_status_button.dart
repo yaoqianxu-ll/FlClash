@@ -1,14 +1,13 @@
 import 'dart:async';
 
-import 'package:dynamic_color/dynamic_color.dart';
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' hide commonDuration;
 
 class CoreStatusButton extends ConsumerStatefulWidget {
   const CoreStatusButton({super.key});
@@ -70,8 +69,8 @@ class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
       return;
     }
     final tip = coreStatus == CoreStatus.connected
-        ? context.appLocalizations.forceRestartCoreTip
-        : context.appLocalizations.restartCoreTip;
+        ? currentAppLocalizations.forceRestartCoreTip
+        : currentAppLocalizations.restartCoreTip;
     final res = await dialogs.showMessage(message: TextSpan(text: tip));
     if (res != true) {
       return;
@@ -86,77 +85,43 @@ class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
   @override
   Widget build(BuildContext context) {
     final coreStatus = _holdTimer != null ? CoreStatus.connecting : _status;
-    final appLocalizations = context.appLocalizations;
-    return Tooltip(
-      message: appLocalizations.coreStatus,
-      child: FadeScaleBox(
-        alignment: Alignment.centerRight,
-        child: coreStatus == CoreStatus.connected
-            ? IconButton.filled(
-                visualDensity: VisualDensity.compact,
-                iconSize: 20,
-                padding: EdgeInsets.zero,
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.green.harmonizeWith(
-                    context.colorScheme.primary,
-                  ),
-                  foregroundColor: switch (Theme.brightnessOf(context)) {
-                    Brightness.light => context.colorScheme.onSurfaceVariant,
-                    Brightness.dark =>
-                      context.colorScheme.onPrimaryFixedVariant,
-                  },
-                ),
-                onPressed: _handleConnection,
-                icon: const Icon(Symbols.check, fontWeight: FontWeight.w900),
-              )
-            : FilledButton.icon(
-                key: ValueKey(coreStatus),
-                onPressed: _handleConnection,
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  backgroundColor: switch (coreStatus) {
-                    CoreStatus.connecting => null,
-                    CoreStatus.connected => Colors.greenAccent,
-                    CoreStatus.disconnected => context.colorScheme.error,
-                  },
-                  foregroundColor: switch (coreStatus) {
-                    CoreStatus.connecting => null,
-                    CoreStatus.connected => switch (Theme.brightnessOf(
-                      context,
-                    )) {
-                      Brightness.light => context.colorScheme.onSurfaceVariant,
-                      Brightness.dark => null,
-                    },
-                    CoreStatus.disconnected => context.colorScheme.onError,
-                  },
-                ),
-                icon: SizedBox(
-                  height: globalState.measure.bodyMediumHeight,
-                  width: globalState.measure.bodyMediumHeight,
-                  child: switch (coreStatus) {
-                    CoreStatus.connecting => Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: CommonCircleLoading(
-                        color: context.colorScheme.onPrimary,
-                      ),
-                    ),
-                    CoreStatus.connected => const Icon(
-                      Symbols.check_sharp,
-                      fontWeight: FontWeight.w900,
-                    ),
-                    CoreStatus.disconnected => const Icon(
-                      Symbols.restart_alt_sharp,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  },
-                ),
-                label: Text(switch (coreStatus) {
-                  CoreStatus.connecting => appLocalizations.connecting,
-                  CoreStatus.connected => appLocalizations.connected,
-                  CoreStatus.disconnected => appLocalizations.disconnected,
-                }),
-              ),
+    final appLocalizations = currentAppLocalizations;
+    final colorScheme = context.colorScheme;
+    final (fill, ink, glyph) = switch (coreStatus) {
+      CoreStatus.connecting => (
+        colorScheme.surfaceContainerHighest,
+        colorScheme.onSurfaceVariant,
+        AppGlyphs.refresh,
+      ),
+      CoreStatus.connected => (
+        colorScheme.primary,
+        colorScheme.onPrimary,
+        AppGlyphs.check,
+      ),
+      CoreStatus.disconnected => (
+        colorScheme.error,
+        colorScheme.onError,
+        AppGlyphs.refresh,
+      ),
+    };
+    return Semantics(
+      button: true,
+      label: switch (coreStatus) {
+        CoreStatus.connecting => appLocalizations.connecting,
+        CoreStatus.connected => appLocalizations.connected,
+        CoreStatus.disconnected => appLocalizations.disconnected,
+      },
+      child: IconButton.filled(
+        tooltip: appLocalizations.coreStatus,
+        onPressed: _handleConnection,
+        style: ButtonStyle.from(
+          backgroundColor: fill,
+          foregroundColor: ink,
+          tapTargetSize: TapTargetSize.padded,
+        ),
+        icon: coreStatus == CoreStatus.connecting
+            ? const ActivityIndicator(size: 18)
+            : GlyphIcon(glyph, size: 18, color: ink),
       ),
     );
   }

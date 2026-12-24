@@ -35,11 +35,11 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
-          child: Scaffold(
+          child: PrismPageScope(child: Scaffold(
             body: Builder(
               builder: (context) => AddProfileView(context: context),
             ),
-          ),
+          )),
         ),
       ),
     );
@@ -61,11 +61,11 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
-          child: Scaffold(
+          child: PrismPageScope(child: Scaffold(
             body: Builder(
               builder: (context) => AddProfileView(context: context),
             ),
-          ),
+          )),
         ),
       ),
     );
@@ -101,21 +101,21 @@ void main() {
           child: Navigator(
             key: pageNavigator,
             onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (pageContext) => Scaffold(
+              builder: (pageContext) => PrismPageScope(child: Scaffold(
                 body: TextButton(
                   onPressed: () => showExtend<void>(
                     globalState.navigatorKey.currentContext!,
-                    builder: (context) => AdaptiveSheetScaffold(
+                    builder: (context) => PrismPageScope(child: AdaptiveSheetScaffold(
                       title: currentAppLocalizations.addProfile,
                       body: AddProfileView(
                         context: context,
                         editorContext: pageContext,
                       ),
-                    ),
+                    )),
                   ),
                   child: const Text('open'),
                 ),
-              ),
+              )),
             ),
           ),
         ),
@@ -151,7 +151,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
-          child: Scaffold(
+          child: PrismPageScope(child: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () async {
@@ -164,7 +164,7 @@ void main() {
                 child: const Text('open'),
               ),
             ),
-          ),
+          )),
         ),
       ),
     );
@@ -201,7 +201,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
-          child: Scaffold(
+          child: PrismPageScope(child: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () async {
@@ -214,7 +214,7 @@ void main() {
                 child: const Text('open'),
               ),
             ),
-          ),
+          )),
         ),
       ),
     );
@@ -261,7 +261,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
-          child: Scaffold(
+          child: PrismPageScope(child: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () async {
@@ -274,7 +274,7 @@ void main() {
                 child: const Text('open'),
               ),
             ),
-          ),
+          )),
         ),
       ),
     );

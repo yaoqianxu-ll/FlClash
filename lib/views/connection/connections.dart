@@ -1,14 +1,23 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, BuildContextExtension, ColorExtension, AppCorner,
+        TextStyleExtension;
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/method.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/enum/enum.dart' hide ItemPosition;
 import 'package:fl_clash/features/features.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart'
+    hide IconButtonData, AppBarSearchState;
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/null_status_illustration.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/widgets/active_polling.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' as mui;
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, commonDuration;
 
 class ConnectionsView extends ConsumerStatefulWidget {
   final Future<List<TrackerInfo>> Function()? connectionsReader;
@@ -25,7 +34,7 @@ class ConnectionsView extends ConsumerStatefulWidget {
 }
 
 class _ConnectionsViewState extends ConsumerState<ConnectionsView>
-    with WidgetsBindingObserver, ActivePollingMixin<ConnectionsView> {
+    with mui.WidgetsBindingObserver, ActivePollingMixin<ConnectionsView> {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   final _listController = TrackerInfoListController();
@@ -40,36 +49,38 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   Duration get pollInterval => const Duration(seconds: 1);
 
   List<Widget> _buildActions() {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     return [
-      TrackerInfoFilterButton(
-        visible: _showFilterBar,
-        filter: _trackerFilter,
+      IconButton(
+        tooltip: appLocalizations.filter,
+        isSelected: _showFilterBar,
         onPressed: _toggleFilterBar,
+        icon: const GlyphIcon(AppGlyphs.filter),
       ),
       IconButton(
         tooltip: appLocalizations.sort,
         onPressed: () async {
-          await showSheet(
-            context: context,
-            props: const SheetProps(isScrollControlled: true),
-            builder: (_) => AdaptiveSheetScaffold(
-              title: appLocalizations.sort,
-              body: StatefulBuilder(
-                builder: (_, setSheetState) => _ConnectionSortView(
-                  sortType: _sortType,
-                  sortAscending: _sortAscending,
-                  onSortChanged: (type, ascending) {
-                    setState(() {
-                      if (_sortType == type && _sortAscending == ascending) {
-                        _sortType = null;
-                      } else {
-                        _sortType = type;
-                        _sortAscending = ascending;
-                      }
-                    });
-                    setSheetState(() {});
-                  },
+          await showNestedSheet(
+            context,
+            builder: (_) => PrismPageScope(
+              child: StatefulBuilder(
+                builder: (_, setSheetState) => Scaffold(
+                  title: appLocalizations.sort,
+                  body: _ConnectionSortView(
+                    sortType: _sortType,
+                    sortAscending: _sortAscending,
+                    onSortChanged: (type, ascending) {
+                      setState(() {
+                        if (_sortType == type && _sortAscending == ascending) {
+                          _sortType = null;
+                        } else {
+                          _sortType = type;
+                          _sortAscending = ascending;
+                        }
+                      });
+                      setSheetState(() {});
+                    },
+                  ),
                 ),
               ),
             ),
@@ -77,7 +88,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
           if (!mounted) return;
           await _refreshConnections();
         },
-        icon: const Icon(Symbols.sort),
+        icon: const GlyphIcon(AppGlyphs.sort),
       ),
     ];
   }
@@ -215,48 +226,27 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return CommonScaffold(
-      title: appLocalizations.connections,
-      onKeywordsUpdate: _listController.updateKeywords,
-      searchState: AppBarSearchState(
-        onSearch: _listController.search,
-        onRegexChange: (value) {
-          _listController.setUseRegex(value);
-          setState(() {});
-        },
-        useRegex: _listController.value.useRegex,
-      ),
-      actions: _buildActions(),
-      floatingActionButton: ValueListenableBuilder<TrackerInfosState>(
-        valueListenable: _listController,
-        builder: (_, state, _) => state.trackerInfos.isEmpty
-            ? const SizedBox.shrink()
-            : CommonFloatingActionButton(
-                onPressed: () async {
-                  await _core.closeConnections();
-                  await _refreshConnections();
-                },
-                label: appLocalizations.closeAll,
-                icon: const Icon(Symbols.clear_all),
-              ),
-      ),
-      body: ValueListenableBuilder<TrackerInfosState>(
-        valueListenable: _listController,
-        builder: (context, state, _) {
-          final connections = _sortConnections(
-            state.list.withTrackerFilter(_trackerFilter),
-          );
-          final body = connections.isEmpty
-              ? Expanded(
-                  child: NullStatus(
-                    label: appLocalizations.nullTip(
-                      appLocalizations.connections,
-                    ),
-                    illustration: NullStatusIllustration.connections,
+    return ValueListenableBuilder<TrackerInfosState>(
+      valueListenable: _listController,
+      builder: (context, state, _) {
+        final appLocalizations = currentAppLocalizations;
+        final connections = _sortConnections(
+          state.list.withTrackerFilter(_trackerFilter),
+        );
+        final body = connections.isEmpty
+            ? Expanded(
+                child: NullStatus(
+                  label: appLocalizations.nullTip(
+                    appLocalizations.connections,
                   ),
-                )
-              : Expanded(
+                  illustration: NullStatusIllustration.connections,
+                ),
+              )
+            // The connection rows are shared widgets still drawn on Material,
+            // whose ListTile needs a Material ancestor the prism page has not.
+            : Expanded(
+                child: mui.Material(
+                  type: mui.MaterialType.transparency,
                   child: TrackerInfoAnimatedList(
                     controller: _scrollController,
                     trackerInfos: connections,
@@ -269,30 +259,47 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
                     },
                     onDetailClosed: _refreshConnections,
                     trailingBuilder: (trackerInfo) => IconButton(
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).closeButtonTooltip,
-                      iconSize: 20,
-                      icon: const Icon(Symbols.close),
+                      tooltip: appLocalizations.close,
+                      icon: const GlyphIcon(AppGlyphs.close),
                       onPressed: () {
                         _handleCloseConnection(trackerInfo.id);
                       },
                     ),
                   ),
-                );
-          return Column(
-            children: [
-              TrackerInfoFilterBar(
-                visible: _showFilterBar,
-                trackerInfos: state.trackerInfos,
-                filter: _trackerFilter,
-                onChanged: _setTrackerFilter,
-              ),
-              body,
-            ],
-          );
-        },
-      ),
+                ),
+              );
+        return PrismPageScope(
+          child: Scaffold(
+            title: appLocalizations.connections,
+            isLoading: false,
+            searchState: AppBarSearchState(
+              onSearch: (value) => _listController.search(value),
+            ),
+            actions: _buildActions(),
+            primaryAction: state.trackerInfos.isEmpty
+                ? null
+                : IconButtonData(
+                    glyph: AppGlyphs.clearAll,
+                    tooltip: appLocalizations.closeAll,
+                    onPressed: () async {
+                      await _core.closeConnections();
+                      await _refreshConnections();
+                    },
+                  ),
+            body: Column(
+              children: [
+                TrackerInfoFilterBar(
+                  visible: _showFilterBar,
+                  trackerInfos: state.trackerInfos,
+                  filter: _trackerFilter,
+                  onChanged: _setTrackerFilter,
+                ),
+                body,
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -309,7 +316,7 @@ class _ConnectionSortView extends StatelessWidget {
   });
 
   String _label(BuildContext context, TrackerInfoSortType type) {
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
     return switch (type) {
       TrackerInfoSortType.start => l10n.time,
       TrackerInfoSortType.uploadTraffic => l10n.uploadTraffic,
@@ -327,9 +334,8 @@ class _ConnectionSortView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      shrinkWrap: true,
-      children: [
+    return SingleChildScrollView(
+      child: generateGroup([
         for (final type in TrackerInfoSortType.values)
           ListItem(
             title: Text(_label(context, type)),
@@ -338,20 +344,20 @@ class _ConnectionSortView extends StatelessWidget {
               spacing: 4,
               children: [
                 for (final ascending in [true, false])
-                  IconButton.filledTonal(
+                  IconButton(
                     tooltip: ascending
-                        ? context.appLocalizations.ascending
-                        : context.appLocalizations.descending,
+                        ? currentAppLocalizations.ascending
+                        : currentAppLocalizations.descending,
                     isSelected: sortType == type && sortAscending == ascending,
                     onPressed: () => onSortChanged(type, ascending),
-                    icon: Icon(
-                      ascending ? Symbols.arrow_upward : Symbols.arrow_downward,
+                    icon: GlyphIcon(
+                      ascending ? AppGlyphs.arrowUp : AppGlyphs.arrowDown,
                     ),
                   ),
               ],
             ),
           ),
-      ],
+      ]),
     );
   }
 }

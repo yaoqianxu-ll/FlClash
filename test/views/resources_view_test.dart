@@ -5,15 +5,22 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart'
+    show AppGlyphs, Glyph, GlyphIcon;
+import 'package:fl_clash/ui/ui.dart' as prism
+    show DecorationListItem, ItemPositionProvider, Switch;
 import 'package:fl_clash/views/resources.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' hide context;
 
 import '../helpers/test_app.dart';
+
+Finder _glyph(Glyph glyph) => find.byWidgetPredicate(
+  (widget) => widget is GlyphIcon && widget.glyph == glyph,
+  description: 'GlyphIcon',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -80,10 +87,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(DecorationListItem), findsNWidgets(6));
-    expect(find.byType(ItemPositionProvider), findsNWidgets(6));
-    expect(find.byType(Switch), findsOneWidget);
-    expect(find.byIcon(Symbols.sync), findsNWidgets(5));
+    expect(find.byType(prism.DecorationListItem), findsNWidgets(6));
+    // generateGroup positions each row, and prism's ListItem re-provides the
+    // position so OpenContainer can reparent its closed tile: two per row.
+    expect(find.byType(prism.ItemPositionProvider), findsNWidgets(12));
+    expect(find.byType(prism.Switch), findsOneWidget);
+    expect(_glyph(AppGlyphs.sync), findsNWidgets(5));
     expect(find.byType(FutureBuilder<FileInfo?>), findsNWidgets(4));
     for (final url in defaultGeoXUrl.values) {
       expect(find.text(url), findsOneWidget);
@@ -91,7 +100,7 @@ void main() {
 
     final mmdbItem = find.ancestor(
       of: find.text(GeoResource.MMDB.name),
-      matching: find.byType(DecorationListItem),
+      matching: find.byType(prism.DecorationListItem),
     );
     await tester.tap(mmdbItem);
     await tester.pumpAndSettle();

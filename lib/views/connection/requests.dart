@@ -1,16 +1,24 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, BuildContextExtension, ColorExtension, AppCorner,
+        TextStyleExtension;
 import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/enum/enum.dart' hide ItemPosition;
 import 'package:fl_clash/features/features.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart'
+    hide IconButtonData, AppBarSearchState;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/null_status_illustration.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show Material, MaterialType;
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, NextClampingScrollPhysics,
+        commonDuration;
 
 class RequestsView extends ConsumerStatefulWidget {
   final TrackerInfoFilter initialFilter;
@@ -113,113 +121,110 @@ class _RequestsViewState extends ConsumerState<RequestsView> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return CommonScaffold(
-      title: appLocalizations.recentRequests,
-      actions: [
-        TrackerInfoFilterButton(
-          visible: _showFilterBar,
-          filter: _trackerFilter,
-          onPressed: _toggleFilterBar,
-        ),
-      ],
-      searchState: AppBarSearchState(
-        onSearch: _listController.search,
-        onRegexChange: (value) {
-          _listController.setUseRegex(value);
-          setState(() {});
-        },
-        useRegex: _listController.value.useRegex,
-      ),
-      onKeywordsUpdate: _listController.updateKeywords,
-      floatingActionButton: ValueListenableBuilder(
-        valueListenable: _listController,
-        builder: (_, state, _) {
-          final autoScrollToEnd = state.autoScrollToEnd;
-          return FloatingActionButton(
-            tooltip: autoScrollToEnd
-                ? appLocalizations.stop
-                : appLocalizations.start,
-            onPressed: () {
-              if (autoScrollToEnd) {
-                _listController.setAutoScrollToEnd(false);
-              } else {
-                _listController.resumeAutoScrollToEnd(
-                  ref.read(requestsProvider).list,
-                );
-              }
-            },
-            child: FadeRotationScaleBox(
-              child: autoScrollToEnd
-                  ? const Icon(Symbols.pause, key: ValueKey(true))
-                  : const Icon(Symbols.play_arrow, key: ValueKey(false)),
+    return ValueListenableBuilder(
+      valueListenable: _listController,
+      builder: (context, state, _) {
+        final appLocalizations = currentAppLocalizations;
+        final requests = state.list.withTrackerFilter(_trackerFilter);
+        final autoScrollToEnd = state.autoScrollToEnd;
+        return PrismPageScope(
+          child: Scaffold(
+            title: appLocalizations.recentRequests,
+            searchState: AppBarSearchState(
+              onSearch: (value) => _listController.search(value),
             ),
-          );
-        },
-      ),
-      body: ValueListenableBuilder<TrackerInfosState>(
-        valueListenable: _listController,
-        builder: (context, state, _) {
-          final requests = state.list.withTrackerFilter(_trackerFilter);
-          final body = Expanded(
-            child: NullStatusSwitcher(
-              isEmpty: requests.isEmpty,
-              nullStatus: NullStatus(
-                label: appLocalizations.nullTip(
-                  appLocalizations.recentRequests,
-                ),
-                illustration: NullStatusIllustration.requests,
+            actions: [
+              IconButton(
+                tooltip: appLocalizations.filter,
+                isSelected: _showFilterBar,
+                onPressed: _toggleFilterBar,
+                icon: const GlyphIcon(AppGlyphs.filter),
               ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: FloatingScrollbar(
-                  controller: _scrollController,
-                  hintBuilder: (fraction) {
-                    final index = (fraction * (requests.length - 1)).round();
-                    return requests[index].start.toLocal().showFull;
-                  },
-                  child: ScrollToEndBox(
-                    controller: _scrollController,
-                    dataSource: requests,
-                    enable: state.autoScrollToEnd,
-                    onCancelToEnd: () {
-                      _listController.setAutoScrollToEnd(false);
-                    },
-                    child: TrackerInfoList(
-                      reverse: true,
-                      shrinkWrap: true,
-                      physics: const NextClampingScrollPhysics(),
-                      controller: _scrollController,
-                      padding: EdgeInsets.only(
-                        bottom: 16 + BottomInsetScope.of(context),
+            ],
+            primaryAction: IconButtonData(
+              glyph: AppGlyphs.toggle,
+              selectedGlyph: AppGlyphs.toggleOn,
+              isSelected: autoScrollToEnd,
+              tooltip: autoScrollToEnd
+                  ? appLocalizations.stop
+                  : appLocalizations.start,
+              onPressed: () {
+                if (autoScrollToEnd) {
+                  _listController.setAutoScrollToEnd(false);
+                } else {
+                  _listController.resumeAutoScrollToEnd(
+                    ref.read(requestsProvider).list,
+                  );
+                }
+              },
+            ),
+            body: Column(
+              children: [
+                TrackerInfoFilterBar(
+                  visible: _showFilterBar,
+                  trackerInfos: state.trackerInfos,
+                  filter: _trackerFilter,
+                  onChanged: _setTrackerFilter,
+                ),
+                Expanded(
+                  child: NullStatusSwitcher(
+                    isEmpty: requests.isEmpty,
+                    nullStatus: NullStatus(
+                      label: appLocalizations.nullTip(
+                        appLocalizations.recentRequests,
                       ),
-                      trackerInfos: requests,
-                      detailTitle: appLocalizations.details(
-                        appLocalizations.request,
+                      illustration: NullStatusIllustration.requests,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: FloatingScrollbar(
+                        controller: _scrollController,
+                        hintBuilder: (fraction) {
+                          final index = (fraction * (requests.length - 1))
+                              .round();
+                          return requests[index].start.toLocal().showFull;
+                        },
+                        child: ScrollToEndBox(
+                          controller: _scrollController,
+                          enable: state.autoScrollToEnd,
+                          onCancelToEnd: () {
+                            _listController.setAutoScrollToEnd(false);
+                          },
+                          // The request rows are shared widgets still drawn on
+                          // Material, whose ListTile needs a Material ancestor
+                          // the prism page has not.
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: TrackerInfoList(
+                              reverse: true,
+                              shrinkWrap: true,
+                              physics: const NextClampingScrollPhysics(),
+                              controller: _scrollController,
+                              padding: EdgeInsets.only(
+                                bottom: 16 + context.bottomInset,
+                              ),
+                              trackerInfos: requests,
+                              detailTitle: appLocalizations.details(
+                                appLocalizations.request,
+                              ),
+                              filter: _trackerFilter,
+                              onClickFilter: (type, value) {
+                                _setTrackerFilter(
+                                  _trackerFilter.toggle(type, value),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
                       ),
-                      filter: _trackerFilter,
-                      onClickFilter: (type, value) {
-                        _setTrackerFilter(_trackerFilter.toggle(type, value));
-                      },
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          );
-          return Column(
-            children: [
-              TrackerInfoFilterBar(
-                visible: _showFilterBar,
-                trackerInfos: state.trackerInfos,
-                filter: _trackerFilter,
-                onChanged: _setTrackerFilter,
-              ),
-              body,
-            ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

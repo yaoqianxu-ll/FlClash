@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -39,7 +40,7 @@ Future<ProviderContainer> _openDialog(WidgetTester tester, Widget item) async {
     UncontrolledProviderScope(
       container: container,
       child: TestApp(
-        child: Scaffold(body: ListView(children: [item])),
+        child: PrismPageScope(child: Scaffold(body: ListView(children: [item]))),
       ),
     ),
   );

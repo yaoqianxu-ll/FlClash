@@ -3,6 +3,7 @@ import 'package:fl_clash/views/dashboard/widgets/quick_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -50,7 +51,7 @@ void main() {
       await pump(tester, const Ipv6Button());
       final initial = container.read(patchClashConfigProvider).ipv6;
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pumpAndSettle();
 
       expect(container.read(patchClashConfigProvider).ipv6, !initial);
@@ -64,14 +65,14 @@ void main() {
       await pump(tester, const ExternalControllerButton());
       expect(container.read(patchClashConfigProvider).externalController, '');
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pumpAndSettle();
       expect(
         container.read(patchClashConfigProvider).externalController,
         '127.0.0.1:9090',
       );
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(prism.Switch));
       await tester.pumpAndSettle();
       expect(container.read(patchClashConfigProvider).externalController, '');
     });

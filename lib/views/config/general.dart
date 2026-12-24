@@ -5,11 +5,19 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:fl_clash/views/config/on_demand.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/widgets/config_item.dart';
+import 'package:fl_clash/widgets/input.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide BuildContextExtension, midDuration;
+
+import 'config_dialog_kit.dart';
 
 part 'general/port_dialog.dart';
 part 'general/ua_dialog.dart';
@@ -46,8 +54,12 @@ class LogLevelItem extends ConsumerWidget {
 class UaItem extends ConsumerWidget {
   const UaItem({super.key});
 
-  Future<void> _handleShowUaDialog(WidgetRef ref) async {
-    final result = await dialogs.showCommonDialog<_UaDialogResult>(
+  Future<void> _handleShowUaDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final result = await showFloatingDialog<_UaDialogResult>(
+      context: context,
       child: _UaDialog(
         value: ref.read(patchClashConfigProvider).globalUa,
         customValue: ref.read(appSettingProvider).customUserAgent,
@@ -83,7 +95,7 @@ class UaItem extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      onTap: () => _handleShowUaDialog(ref),
+      onTap: () => _handleShowUaDialog(context, ref),
     );
   }
 }
@@ -169,8 +181,11 @@ class TestUrlItem extends ConsumerWidget {
 class PortItem extends ConsumerWidget {
   const PortItem({super.key});
 
-  Future<void> handleShowPortDialog() async {
-    await dialogs.showCommonDialog(child: const _PortDialog());
+  Future<void> handleShowPortDialog(BuildContext context) async {
+    await showFloatingDialog<void>(
+      context: context,
+      child: const _PortDialog(),
+    );
   }
 
   @override
@@ -182,9 +197,7 @@ class PortItem extends ConsumerWidget {
     return ListItem(
       title: Text(appLocalizations.port),
       subtitle: Text('$mixedPort'),
-      onTap: () {
-        handleShowPortDialog();
-      },
+      onTap: () => handleShowPortDialog(context),
     );
   }
 }
@@ -201,7 +214,6 @@ class HostsItem extends ConsumerWidget {
     return ListItem.open(
       title: const Text('Hosts'),
       subtitle: Text(appLocalizations.hostsDesc),
-      blur: false,
       widget: MapInputPage(
         title: 'Hosts',
         map: hosts,
@@ -378,8 +390,7 @@ class GeneralView extends ConsumerWidget {
       ListItem.open(
         title: Text(appLocalizations.onDemand),
         subtitle: Text(appLocalizations.onDemandDesc),
-        blur: false,
-        widget: const OnDemandView(),
+          widget: const OnDemandView(),
       ),
       _appSettingToggle(
         title: (l) => l.minimizeOnExit,
@@ -588,32 +599,32 @@ class GeneralView extends ConsumerWidget {
     final closeConnections = ref.watch(
       appSettingProvider.select((state) => state.closeConnections),
     );
-    return BaseScaffold(
-      title: appLocalizations.general,
-      body: ListView(
-        padding: sectionPagePadding,
-        children: [
-          generateSectionV3(
-            title: appLocalizations.startupAndBackground,
-            isFirst: true,
-            items: _startupItems(appLocalizations, autoLaunch: autoLaunch),
-          ),
-          generateSectionV3(
-            title: appLocalizations.requests,
-            items: _requestItems(),
-          ),
-          generateSectionV3(
-            title: appLocalizations.inbound,
-            items: _inboundItems(authentication),
-          ),
-          generateSectionV3(
-            title: appLocalizations.connection,
-            items: _connectionItems(closeConnections: closeConnections),
-          ),
-          generateSectionV3(title: appLocalizations.core, items: _coreItems()),
-          generateSectionV3(title: appLocalizations.logs, items: _logItems()),
-          generateSectionV3(title: appLocalizations.app, items: _appItems()),
-        ],
+    return PrismPageScope(
+      child: Scaffold(
+        title: appLocalizations.general,
+        body: SectionsView(
+          children: [
+            generateSection(
+              title: appLocalizations.startupAndBackground,
+              items: _startupItems(appLocalizations, autoLaunch: autoLaunch),
+            ),
+            generateSection(
+              title: appLocalizations.requests,
+              items: _requestItems(),
+            ),
+            generateSection(
+              title: appLocalizations.inbound,
+              items: _inboundItems(authentication),
+            ),
+            generateSection(
+              title: appLocalizations.connection,
+              items: _connectionItems(closeConnections: closeConnections),
+            ),
+            generateSection(title: appLocalizations.core, items: _coreItems()),
+            generateSection(title: appLocalizations.logs, items: _logItems()),
+            generateSection(title: appLocalizations.app, items: _appItems()),
+          ],
+        ),
       ),
     );
   }
@@ -661,11 +672,10 @@ class ExternalControllerItem extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      onTap: () {
-        dialogs.showCommonDialog<void>(
-          child: const _ExternalControllerDialog(),
-        );
-      },
+      onTap: () => showFloatingDialog<void>(
+        context: context,
+        child: const _ExternalControllerDialog(),
+      ),
     );
   }
 }
@@ -683,7 +693,6 @@ class _ExternalControllerDialogState
   static const _secretCharacters =
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
-  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _portController;
   late final TextEditingController _secretController;
   late bool _enabled;
@@ -711,8 +720,21 @@ class _ExternalControllerDialogState
     ).join();
   }
 
+  String? _validatePort(AppLocalizations appLocalizations) {
+    if (!_enabled) {
+      return null;
+    }
+    final port = int.tryParse(_portController.text);
+    if (port == null) {
+      return appLocalizations.numberTip(appLocalizations.listeningPort);
+    }
+    return port < 1024 || port > 49151
+        ? appLocalizations.portTip(appLocalizations.listeningPort)
+        : null;
+  }
+
   void _handleSubmit() {
-    if (_formKey.currentState?.validate() == false) {
+    if (_validatePort(context.appLocalizations) != null) {
       return;
     }
     ref
@@ -738,11 +760,12 @@ class _ExternalControllerDialogState
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return CommonDialog(
+    return AlertDialog(
       title: appLocalizations.externalController,
+      hasFields: true,
       actions: [
         TextButton(
-          onPressed: Navigator.of(context).pop,
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(appLocalizations.cancel),
         ),
         TextButton(
@@ -750,90 +773,62 @@ class _ExternalControllerDialogState
           child: Text(appLocalizations.submit),
         ),
       ],
-      child: Form(
-        key: _formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-              title: Text(appLocalizations.enableExternalController),
-              value: _enabled,
-              onChanged: (value) => setState(() => _enabled = value),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-              title: Text(appLocalizations.allowLanAccess),
-              subtitle: Text(appLocalizations.allowLanAccessDesc),
-              value: _allowLan,
-              onChanged: !_enabled
-                  ? null
-                  : (value) => setState(() => _allowLan = value),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              enabled: _enabled,
-              keyboardType: TextInputType.number,
-              maxLines: 1,
-              minLines: 1,
-              inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.port),
-              controller: _portController,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: appLocalizations.listeningPort,
-              ),
-              validator: (value) {
-                if (!_enabled) {
-                  return null;
-                }
-                final port = int.tryParse(value ?? '');
-                if (port == null) {
-                  return appLocalizations.numberTip(
-                    appLocalizations.listeningPort,
-                  );
-                }
-                if (port < 1024 || port > 49151) {
-                  return appLocalizations.portTip(
-                    appLocalizations.listeningPort,
-                  );
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              enabled: _enabled,
-              maxLines: 1,
-              minLines: 1,
-              inputFormatters: TextInputLimits.limit(TextInputLimits.password),
-              controller: _secretController,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _handleSubmit(),
-              decoration: InputDecoration(
-                labelText: appLocalizations.password,
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: appLocalizations.random,
-                      onPressed: _enabled ? _handleRandomSecret : null,
-                      icon: const Icon(Symbols.casino),
-                    ),
-                    IconButton(
-                      tooltip: appLocalizations.copy,
-                      onPressed: () {
-                        copyText(context, _secretController.text);
-                      },
-                      icon: const Icon(Symbols.content_copy),
-                    ),
-                  ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          ConfigDialogToggle(
+            title: appLocalizations.enableExternalController,
+            value: _enabled,
+            onChanged: (value) => setState(() => _enabled = value),
+          ),
+          ConfigDialogToggle(
+            title: appLocalizations.allowLanAccess,
+            subtitle: appLocalizations.allowLanAccessDesc,
+            value: _allowLan,
+            enabled: _enabled,
+            onChanged: (value) => setState(() => _allowLan = value),
+          ),
+          ConfigDialogField(
+            controller: _portController,
+            hintText: appLocalizations.listeningPort,
+            keyboardType: TextInputType.number,
+            maxLength: TextInputLimits.port,
+            inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.port),
+            textInputAction: TextInputAction.next,
+            enabled: _enabled,
+            errorText: _validatePort(appLocalizations),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _handleSubmit(),
+          ),
+          ConfigDialogField(
+            controller: _secretController,
+            hintText: appLocalizations.password,
+            keyboardType: TextInputType.url,
+            maxLength: TextInputLimits.password,
+            inputFormatters: TextInputLimits.limit(TextInputLimits.password),
+            obscore: true,
+            enabled: _enabled,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _handleSubmit(),
+            suffix: Row(
+              spacing: 4,
+              children: [
+                IconButton(
+                  tooltip: appLocalizations.random,
+                  onPressed: _enabled ? _handleRandomSecret : null,
+                  icon: const GlyphIcon(AppGlyphs.sparkle),
                 ),
-              ),
+                IconButton(
+                  tooltip: appLocalizations.copy,
+                  onPressed: () => copyText(context, _secretController.text),
+                  icon: const GlyphIcon(AppGlyphs.copy),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -863,7 +858,8 @@ class _ForegroundTickerIntervalItem extends ConsumerWidget {
             ? l.uiUpdateIntervalDesc(interval, idleInterval)
             : l.uiUpdateIntervalIdleDisabledDesc(interval),
       ),
-      onTap: () => dialogs.showCommonDialog<void>(
+      onTap: () => showFloatingDialog<void>(
+        context: context,
         child: const _ForegroundTickerIntervalDialog(),
       ),
     );
@@ -880,7 +876,6 @@ class _ForegroundTickerIntervalDialog extends ConsumerStatefulWidget {
 
 class _ForegroundTickerIntervalDialogState
     extends ConsumerState<_ForegroundTickerIntervalDialog> {
-  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _intervalController;
   late final TextEditingController _idleIntervalController;
   late bool _idleWhenUnfocused;
@@ -915,7 +910,11 @@ class _ForegroundTickerIntervalDialogState
   }
 
   void _submit() {
-    if (_formKey.currentState?.validate() == false) return;
+    if (_validateSeconds(_intervalController.text) != null) return;
+    if (_idleWhenUnfocused &&
+        _validateSeconds(_idleIntervalController.text) != null) {
+      return;
+    }
     final currentIdle = ref
         .read(appSettingProvider)
         .foregroundTickerIdleInterval;
@@ -943,72 +942,59 @@ class _ForegroundTickerIntervalDialogState
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    return CommonDialog(
+    return AlertDialog(
       title: l.uiUpdateInterval,
+      hasFields: true,
       actions: [
         TextButton(onPressed: _reset, child: Text(l.reset)),
         TextButton(onPressed: Navigator.of(context).pop, child: Text(l.cancel)),
         TextButton(onPressed: _submit, child: Text(l.submit)),
       ],
-      child: Form(
-        key: _formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                controller: _intervalController,
-                keyboardType: TextInputType.number,
-                inputFormatters: TextInputLimits.digitsOnly(
-                  TextInputLimits.interval,
-                ),
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: l.uiUpdateInterval,
-                  suffixText: l.seconds,
-                ),
-                validator: _validateSeconds,
-              ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.uiUpdateIdleWhenUnfocused),
-                subtitle: Text(l.uiUpdateIdleWhenUnfocusedDesc),
-                value: _idleWhenUnfocused,
-                onChanged: (value) =>
-                    setState(() => _idleWhenUnfocused = value),
-              ),
-              AnimatedSize(
-                duration: context.motionDuration(midDuration),
-                curve: Easing.standard,
-                alignment: Alignment.topCenter,
-                child: _idleWhenUnfocused
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: TextFormField(
-                          controller: _idleIntervalController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: TextInputLimits.digitsOnly(
-                            TextInputLimits.interval,
-                          ),
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: l.uiUpdateIdleInterval,
-                            suffixText: l.seconds,
-                          ),
-                          validator: _validateSeconds,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          ConfigDialogField(
+            controller: _intervalController,
+            hintText: l.uiUpdateInterval,
+            suffixText: l.seconds,
+            keyboardType: TextInputType.number,
+            inputFormatters: TextInputLimits.digitsOnly(
+              TextInputLimits.interval,
+            ),
+            textInputAction: TextInputAction.done,
+            errorText: _validateSeconds(_intervalController.text),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _submit(),
           ),
-        ),
+          ConfigDialogToggle(
+            title: l.uiUpdateIdleWhenUnfocused,
+            subtitle: l.uiUpdateIdleWhenUnfocusedDesc,
+            value: _idleWhenUnfocused,
+            onChanged: (value) => setState(() => _idleWhenUnfocused = value),
+          ),
+          AnimatedSize(
+            duration: context.motionDuration(midDuration),
+            curve: Easing.standard,
+            alignment: Alignment.topCenter,
+            child: _idleWhenUnfocused
+                ? ConfigDialogField(
+                    controller: _idleIntervalController,
+                    hintText: l.uiUpdateIdleInterval,
+                    suffixText: l.seconds,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: TextInputLimits.digitsOnly(
+                      TextInputLimits.interval,
+                    ),
+                    textInputAction: TextInputAction.done,
+                    errorText: _validateSeconds(_idleIntervalController.text),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _submit(),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
       ),
     );
   }

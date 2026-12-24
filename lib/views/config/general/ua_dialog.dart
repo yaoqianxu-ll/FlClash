@@ -22,8 +22,6 @@ class _UaDialog extends StatefulWidget {
 }
 
 class _UaDialogState extends State<_UaDialog> {
-  final _formKey = GlobalKey<FormState>();
-
   late final TextEditingController _customController;
   final _customFocusNode = FocusNode();
   late String _groupValue;
@@ -59,8 +57,7 @@ class _UaDialogState extends State<_UaDialog> {
   }
 
   void _handleSubmit() {
-    if (_groupValue == _customUaValue &&
-        _formKey.currentState?.validate() == false) {
+    if (_validateCustom(context.appLocalizations) != null) {
       return;
     }
     Navigator.of(context).pop(
@@ -80,17 +77,24 @@ class _UaDialogState extends State<_UaDialog> {
     super.dispose();
   }
 
+  String? _validateCustom(AppLocalizations appLocalizations) {
+    if (_groupValue != _customUaValue) {
+      return null;
+    }
+    return _customController.text.trim().isEmpty
+        ? appLocalizations.emptyTip(appLocalizations.userAgent)
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return CommonDialog(
+    return AlertDialog(
       title: appLocalizations.userAgent,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+      hasFields: true,
       actions: [
         TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(appLocalizations.cancel),
         ),
         TextButton(
@@ -98,83 +102,34 @@ class _UaDialogState extends State<_UaDialog> {
           child: Text(appLocalizations.submit),
         ),
       ],
-      child: Form(
-        key: _formKey,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
-        child: RadioGroup<String>(
-          groupValue: _groupValue,
-          onChanged: _handleChanged,
-          child: Wrap(
-            runSpacing: 8,
-            children: [
-              ListItem.radio(
-                value: _defaultUaValue,
-                onTap: () {
-                  Navigator.of(context).pop(
-                    const _UaDialogResult(
-                      value: _defaultUaValue,
-                      isCustom: false,
-                    ),
-                  );
-                },
-                title: Text(appLocalizations.defaultText),
-              ),
-              for (final ua in _presetUas)
-                ListItem.radio(
-                  value: ua,
-                  onTap: () {
-                    Navigator.of(
-                      context,
-                    ).pop(_UaDialogResult(value: ua, isCustom: false));
-                  },
-                  title: Text(ua),
-                ),
-              ListItem.radio(
-                value: _customUaValue,
-                onTap: () {
-                  _handleChanged(_customUaValue);
-                },
-                title: Text(appLocalizations.custom),
-              ),
-              AnimatedSize(
-                duration: context.motionDuration(midDuration),
-                curve: Easing.standard,
-                alignment: Alignment.topCenter,
-                child: _groupValue == _customUaValue
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                        child: TextFormField(
-                          focusNode: _customFocusNode,
-                          maxLength: TextInputLimits.userAgent,
-                          inputFormatters: TextInputLimits.limit(
-                            TextInputLimits.userAgent,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: appLocalizations.custom,
-                            counterText: '',
-                          ),
-                          keyboardType: TextInputType.url,
-                          maxLines: 1,
-                          controller: _customController,
-                          onFieldSubmitted: (_) {
-                            _handleSubmit();
-                          },
-                          validator: (value) {
-                            if (_groupValue == _customUaValue &&
-                                (value == null || value.trim().isEmpty)) {
-                              return appLocalizations.emptyTip(
-                                appLocalizations.userAgent,
-                              );
-                            }
-                            return null;
-                          },
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          SegmentedControl<String>(
+            value: _groupValue,
+            segments: [
+              (_defaultUaValue, appLocalizations.defaultText),
+              for (final ua in _presetUas) (ua, ua),
+              (_customUaValue, appLocalizations.custom),
             ],
+            onChanged: _handleChanged,
           ),
-        ),
+          if (_groupValue == _customUaValue)
+            ConfigDialogField(
+              controller: _customController,
+              focusNode: _customFocusNode,
+              hintText: appLocalizations.custom,
+              keyboardType: TextInputType.url,
+              maxLength: TextInputLimits.userAgent,
+              inputFormatters: TextInputLimits.limit(TextInputLimits.userAgent),
+              autofocus: true,
+              errorText: _validateCustom(appLocalizations),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _handleSubmit(),
+            ),
+        ],
       ),
     );
   }

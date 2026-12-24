@@ -1,9 +1,12 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/widgets/config_item.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 typedef _SnifferUpdate<T> = Sniffer Function(Sniffer sniffer, T value);
 
@@ -97,8 +100,12 @@ class _SniffProtocolItem extends ConsumerWidget {
     return ListItem.open(
       title: Text(protocol),
       subtitle: Text(subtitle),
-      blur: false,
-      widget: BaseScaffold(title: protocol, body: _SniffProtocolView(protocol)),
+      widget: PrismPageScope(
+        child: BaseScaffold(
+          title: protocol,
+          body: _SniffProtocolView(protocol),
+        ),
+      ),
     );
   }
 }
@@ -113,14 +120,9 @@ class _SniffProtocolView extends ConsumerWidget {
     final enabled = ref.watch(
       _snifferSelector((s) => s.sniff.containsKey(protocol)),
     );
-    return ListView(
-      padding: sectionPagePadding.copyWith(
-        bottom:
-            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
-      ),
+    return SectionsView(
       children: [
-        generateSectionV3(
-          isFirst: true,
+        generateSection(
           items: [
             ConfigToggleItem(
               title: (l) => l.status,
@@ -187,14 +189,10 @@ class SnifferListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    return ListView(
-      padding: sectionPagePadding.copyWith(
-        bottom:
-            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
-      ),
+    return SectionsView(
       children: [
-        generateSectionV3(isFirst: true, items: const [OverrideSnifferItem()]),
-        generateSectionV3(
+        generateSection(items: const [OverrideSnifferItem()]),
+        generateSection(
           title: l.options,
           items: [
             _snifferToggle(
@@ -223,14 +221,14 @@ class SnifferListView extends StatelessWidget {
             ),
           ],
         ),
-        generateSectionV3(
+        generateSection(
           title: l.sniffProtocols,
           items: [
             for (final protocol in defaultSnifferSniff.keys)
               _SniffProtocolItem(protocol),
           ],
         ),
-        generateSectionV3(
+        generateSection(
           title: l.sniffExceptions,
           items: [
             _snifferList(

@@ -4,10 +4,10 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/overwrite/custom/name_add_picker.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/sheet.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -189,6 +189,11 @@ void main() {
     },
   );
 
+  /// Each entry's add button, the prism glyph the row puts on its trailing.
+  final addButton = find.byWidgetPredicate(
+    (widget) => widget is GlyphIcon && identical(widget.glyph, AppGlyphs.add),
+  );
+
   testWidgets('adding an entry stages it onto the proxy group', (tester) async {
     container = buildContainer(_group(proxies: ['existing']));
 
@@ -204,7 +209,7 @@ void main() {
 
     holdStageKey(tester);
 
-    await tester.tap(find.byIcon(Symbols.add));
+    await tester.tap(addButton);
     await tester.pump();
     // The staging flow debounces before it writes through.
     await tester.pump(const Duration(milliseconds: 400));
@@ -236,13 +241,13 @@ void main() {
 
     holdStageKey(tester, scenes: const ['a', 'b']);
 
-    await tester.tap(find.byIcon(Symbols.add).first);
+    await tester.tap(addButton.first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(container.read(proxyGroupProvider).proxies, ['alpha']);
 
-    await tester.tap(find.byIcon(Symbols.add).last);
+    await tester.tap(addButton.last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 

@@ -1,12 +1,29 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppCorner, BuildContextExtension, ColorExtension, TextStyleExtension;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/overwrite/overwrite.dart';
-import 'package:fl_clash/models/models.dart' hide FileInfo;
+import 'package:fl_clash/models/models.dart' hide FileInfo, IconButtonData;
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/null_status_illustration.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/widgets/widgets.dart'
+    hide
+        CommonCard,
+        ListItem,
+        Info,
+        InfoHeader,
+        NullStatus,
+        NullStatusIllustration,
+        PagedSheetRoute,
+        TooltipLabel,
+        commonProxyDecorator;
+import 'package:material_ui/material_ui.dart'
+    hide Card, IconButton, Scaffold;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide AdaptiveSizeExt, BaseNavigator, ItemPosition, commonDuration;
 
 class NameListEditorLabels {
   final String title;
@@ -109,26 +126,32 @@ class _NameListEditorState extends ConsumerState<NameListEditor>
     required ItemPosition position,
     required bool dismiss,
   }) {
-    return OverwriteDismissItem(
+    // The shared row is still drawn on Material, whose ListTile needs a
+    // Material ancestor the prism page has not.
+    return Material(
       key: ValueKey(name),
-      title: name,
-      subtitle: widget.subtitleOf?.call(name),
-      position: position,
-      dismiss: dismiss,
-      index: index,
-      dragIconPadding: widget.dragIconPadding,
-      isValidOf: widget.isValidOf,
-      invalidMessageOf: widget.invalidMessageOf,
-      onRemove: () => handleStage(name),
-      onDismissed: () {
-        handleRealStage(tag: widget.stageTag, apply: _removeStaged);
-      },
+      type: MaterialType.transparency,
+      child: OverwriteDismissItem(
+        key: ValueKey('$name-row'),
+        title: name,
+        subtitle: widget.subtitleOf?.call(name),
+        position: position,
+        dismiss: dismiss,
+        index: index,
+        dragIconPadding: widget.dragIconPadding,
+        isValidOf: widget.isValidOf,
+        invalidMessageOf: widget.invalidMessageOf,
+        onRemove: () => handleStage(name),
+        onDismissed: () {
+          handleRealStage(tag: widget.stageTag, apply: _removeStaged);
+        },
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final include = ref.watch(
       proxyGroupProvider.select(
         (state) => OverwriteIncludeSelectorState(
@@ -154,59 +177,65 @@ class _NameListEditorState extends ConsumerState<NameListEditor>
       );
     }
 
-    return SizedBox(
-      height: height,
-      child: AdaptiveSheetScaffold(
-        title: widget.labels.title,
-        sheetTransparentToolBar: true,
-        body: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: SizedBox(height: context.sheetTopPadding + 8),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverToBoxAdapter(
-                child: _IncludeAllCard(
-                  label: widget.labels.includeAll,
-                  tip: widget.labels.includeAllTip,
-                  value: include.includeAll,
-                  onChanged: _handleChangeIncludeAll,
+    return PrismPageScope(
+      child: SizedBox(
+        height: height,
+        child: Scaffold(
+          title: widget.labels.title,
+          body: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: SizedBox(height: context.contentTopPadding + 8),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverToBoxAdapter(
+                  child: _IncludeAllCard(
+                    label: widget.labels.includeAll,
+                    tip: widget.labels.includeAllTip,
+                    value: include.includeAll,
+                    onChanged: _handleChangeIncludeAll,
+                  ),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 8)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverToBoxAdapter(
-                child: InfoHeader(
-                  info: Info(label: widget.labels.section),
-                  actions: [
-                    CommonMinFilledButtonTheme(
-                      child: FilledButton.tonal(
-                        onPressed: _handleToAddView,
-                        child: Text(appLocalizations.add),
-                      ),
+              const SliverToBoxAdapter(child: SizedBox(height: 8)),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverToBoxAdapter(
+                  child: InfoHeader(
+                    info: Info(
+                      label: widget.labels.section,
+                      glyph: AppGlyphs.layers,
                     ),
-                  ],
+                    actions: [
+                      IconButtonData(
+                        glyph: AppGlyphs.add,
+                        tooltip: appLocalizations.add,
+                        onPressed: _handleToAddView,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (names.isNotEmpty)
-              SliverReorderableList(
-                itemBuilder: (_, index) => itemAt(index),
-                itemCount: names.length,
-                proxyDecorator: (child, index, animation) =>
-                    commonProxyDecorator(itemAt(index), index, animation),
-                onReorderItem: _handleReorder,
-              )
-            else
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: NullStatus(label: widget.labels.empty),
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          ],
+              if (names.isNotEmpty)
+                SliverReorderableList(
+                  itemBuilder: (_, index) => itemAt(index),
+                  itemCount: names.length,
+                  proxyDecorator: (child, index, animation) =>
+                      commonProxyDecorator(itemAt(index), index, animation),
+                  onReorderItem: _handleReorder,
+                )
+              else
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: NullStatus(
+                    label: widget.labels.empty,
+                    illustration: NullStatusIllustration.data,
+                  ),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            ],
+          ),
         ),
       ),
     );
@@ -228,32 +257,24 @@ class _IncludeAllCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CommonCard(
+    return Card(
       radius: AppCorner.xl,
-      type: CommonCardType.filled,
       child: ListItem.toggle(
         minTileHeight: 54,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(child: TooltipLabel(label)),
-            CommonMinIconButtonTheme(
-              child: IconButton(
-                tooltip: context.appLocalizations.tip,
-                padding: EdgeInsets.zero,
-                onPressed: () {
-                  dialogs.showMessage(
-                    title: context.appLocalizations.tip,
-                    message: TextSpan(text: tip),
-                    cancelable: false,
-                  );
-                },
-                icon: Icon(
-                  size: 16.ap,
-                  Symbols.info,
-                  color: context.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            Flexible(child: Text(label)),
+            IconButton(
+              tooltip: currentAppLocalizations.tip,
+              onPressed: () {
+                dialogs.showMessage(
+                  title: currentAppLocalizations.tip,
+                  message: TextSpan(text: tip),
+                  cancelable: false,
+                );
+              },
+              icon: const GlyphIcon(AppGlyphs.info),
             ),
           ],
         ),

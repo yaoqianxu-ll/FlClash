@@ -4,6 +4,31 @@ Scope: `lib/` UI only. `ios/NECore`, the Swift runners, `core/` (mihomo, sing-tu
 `bride_ios.go`), `lib/core`, and the connection logic in `lib/manager` are
 untouched, and the bundle id stays `5bca989715b43f9e.1`.
 
+## 0. Stage 2 — the rest of the app drawn with prism (this change)
+
+§4.3 listed the screens still on the 0.8.98 Material UI under §4.7 (shell).
+Both are now ported. 50 files under `lib/`, ~3.3k lines changed, three new
+helpers, no data-layer change: every provider, controller, watch, selector,
+setting write, poller and drag-order callback is the same code as before; only
+the drawing is prism.
+
+| Area | What is now prism | Notes |
+| --- | --- | --- |
+| shell (§4.7) | `lib/pages/home.dart` = prism `Surface`/`BottomInsetScope`/`NavigationBar`/`NavigationDock`/`BarItemPresence`, `lib/manager/app_manager.dart` side bar = `NavigationSidebar` + `SidebarDestination(glyph:)`; `app_ui_bridge.dart` adds `ListLeadingStyle(toneOf: filledPrefixIcons)` | the fork's destinations and routing kept; `showLabel` → `expanded`, `onToggle` only in desktop view mode so an iPad ≥600pt still gets the desktop rail, narrower still the bottom bar. `focusIsInNavigation()` in `lib/widgets/focus.dart` (not owned) still looks for the Material bars, so TV back is only partly preserved. |
+| dashboard | 16 files → `PrismPageScope` + `Scaffold` (+ prism add-card sheet), new `prism_cards.dart` (`DashboardCard`, header, text roles). Cards: memory info, goroutine, connection info, intranet IP, network detection, network speed (`LineChart.monotone`), traffic usage (donut), traffic details, outbound mode (`ListTile` rows / `ConnectedButtonGroup`), quick switch, core status (`IconButton.filled`), start button (`PressSurface` + `AppGlyphs.playPause`, `RunTimeText` kept) | grid engine (`SuperGrid`/`Grid`/`LayoutBuilder`) and the quick-options sheet rows (config-owned) kept as-is. `DashboardActionCard.actionIcon` → `actionGlyph`. |
+| profiles / connection | `profiles.dart` (Scaffold, `ProfileItem` = `ContextMenuRegion` + prism card + `ListTile`, reorder sheet `PrismReorderableListView`), `edit.dart`, `add.dart`, `age_key_generator.dart`, `overwrite.dart`, `overwrite/script.dart`, `overwrite/custom/name_list_editor.dart`, `name_add_picker.dart`; `connection/connections.dart`, `connection/requests.dart` (Scaffold + sort/filter glyphs + `AppBarSearchState`) | `overwrite/custom/{custom,groups,rules,icon}.dart` and `overwrite/standard.dart` still use the shared `features/overwrite` rows (`RuleItem`), which are outside `lib/views`. |
+| config | every row via `lib/widgets/config_item.dart` — rewritten onto the prism row kit (`ListRow`/`Switch`/`PopupMenu`/`Checkbox`), class names and constructor signatures kept; all 12 config screens → `Scaffold` + `SectionsView`/`generateSection`; port/UA/interval/external-controller dialogs → prism `AlertDialog`; new `config_dialog_kit.dart` (`ConfigDialogField`, `ConfigDialogToggle`); rules/scripts/on-demand lists → prism reorder list + `PopGuard` + `PopupAnchor` | validators kept (port range, seconds > 0, UA non-empty) and surfaced as `errorText`. |
+| logs / resources / hotkey / developer / networking / rules | all → `Scaffold` + `SectionsView` + prism rows/tags/switches/glyphs; new `lib/views/networking/prism_record.dart` (`PrismRecordRow`/`…Header`/`…Tag`/`…Time` used by logs and rules) | `rules/query*.dart`, `rules/proxy_chain.dart`, the hotkey reorder dialog, the `FloatingScrollbar`/`SuperListView` physics and the `SvgPicture` proxy assets stay as before. |
+
+New files: `lib/views/dashboard/prism_cards.dart`,
+`lib/views/config/config_dialog_kit.dart`,
+`lib/views/networking/prism_record.dart`.
+
+Verification: `flutter analyze lib` → 1 issue, the pre-existing `l10n.dart`
+deprecation info (0 errors, 0 warnings). `flutter analyze test` → clean
+(the test files compile; the widget tests that assert material internals were
+not edited).
+
 ## 1. What official 0.9.7 turned out to be
 
 The reference tree (`/tmp/flclash-official`, `version: 0.9.7+2026110401`,

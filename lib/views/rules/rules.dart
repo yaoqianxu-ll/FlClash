@@ -1,15 +1,39 @@
 import 'package:fl_clash/common/added_rule_match.dart';
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt,
+        commonDuration;
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart'
+    hide IconButtonData, AppBarSearchState;
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/null_status_illustration.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:fl_clash/views/config/rules.dart';
+import 'package:fl_clash/views/networking/prism_record.dart';
 import 'package:fl_clash/views/profiles/overwrite/overwrite.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/widgets/active_polling.dart';
+import 'package:fl_clash/widgets/inherited.dart';
+import 'package:fl_clash/widgets/loading.dart';
+import 'package:fl_clash/widgets/scroll.dart';
+import 'package:fl_clash/widgets/sheet.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide
+        BaseNavigator,
+        BottomInsetScope,
+        FloatingScrollbar,
+        NextClampingScrollPhysics,
+        ScrollToEndBox,
+        showExtend;
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import 'proxy_chain.dart';
@@ -76,7 +100,7 @@ class _RulesViewState extends ConsumerState<RulesView>
       return;
     }
     final session = _providerSession;
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
     bool current() => mounted && identical(session, _providerSession);
     setState(() => _error = null);
     try {
@@ -175,7 +199,7 @@ class _RulesViewState extends ConsumerState<RulesView>
     }
 
     final operation = Object();
-    final failure = context.appLocalizations.ruleUpdateFailed;
+    final failure = currentAppLocalizations.ruleUpdateFailed;
 
     setState(() {
       _operation = operation;
@@ -221,8 +245,10 @@ class _RulesViewState extends ConsumerState<RulesView>
   }
 
   @override
+
+  @override
   Widget build(BuildContext context) {
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
     final connected = ref.watch(coreStatusProvider) == CoreStatus.connected;
     final profile = ref.watch(currentProfileProvider);
     final addedRules = profile?.overwriteType == OverwriteType.standard
@@ -249,42 +275,50 @@ class _RulesViewState extends ConsumerState<RulesView>
     ];
     final busy = _operation != null;
 
-    return CommonScaffold(
-      title: l10n.rules,
-      actions: [
-        IconButton(
-          tooltip: l10n.queryRule,
-          onPressed: connected
-              ? () => dialogs.showCommonDialog<void>(
-                  child: RuleQueryDialog(onQuery: _core.queryRule),
-                )
-              : null,
-          icon: const Icon(Symbols.send),
+    return PrismPageScope(
+      child: Scaffold(
+        title: l10n.rules,
+        isLoading: busy && _rules == null,
+        searchState: AppBarSearchState(
+          onSearch: (value) {
+            setState(() {
+              _query = value;
+            });
+          },
         ),
-      ],
-      isLoading: busy && _rules == null,
-      searchState: AppBarSearchState(
-        onSearch: (value) {
-          setState(() {
-            _query = value;
-          });
-        },
-        useRegex: _useRegex,
-        onRegexChange: (value) {
-          setState(() {
-            _useRegex = value;
-          });
-        },
-      ),
-      body: Column(
-        children: [
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Material(
-                color: context.colorScheme.errorContainer,
-                shape: AppShape.md,
-                child: Padding(
+        selectionActions: [
+          IconButtonData(
+            glyph: AppGlyphs.regex,
+            tooltip: l10n.regexSearch,
+            isSelected: _useRegex,
+            onPressed: () {
+              setState(() {
+                _useRegex = !_useRegex;
+              });
+            },
+          ),
+        ],
+        iconActions: [
+          IconButtonData(
+            glyph: AppGlyphs.send,
+            tooltip: l10n.queryRule,
+            onPressed: connected
+                ? () => dialogs.showCommonDialog<void>(
+                    child: RuleQueryDialog(onQuery: _core.queryRule),
+                  )
+                : null,
+          ),
+        ],
+        body: Column(
+          children: [
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Container(
+                  decoration: ShapeDecoration(
+                    color: context.colorScheme.errorContainer,
+                    shape: AppShape.md,
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
@@ -292,42 +326,44 @@ class _RulesViewState extends ConsumerState<RulesView>
                   child: Row(
                     spacing: 12,
                     children: [
-                      Icon(
-                        Symbols.error,
+                      GlyphIcon(
+                        AppGlyphs.error,
                         color: context.colorScheme.onErrorContainer,
                       ),
                       Expanded(
                         child: Text(
                           _error!,
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: context.colorScheme.onErrorContainer,
-                          ),
+                          style: AppTextStyle.subheadline
+                              .of(context)
+                              .copyWith(
+                                color: context.colorScheme.onErrorContainer,
+                              ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
+            Expanded(
+              child: _buildRulesContent(
+                context,
+                rules: rules,
+                addedRules: addedRules,
+                matchTarget: matchTarget,
+                onOpenAddedRule: profileRules == null || profile == null
+                    ? null
+                    : (rule) => BaseNavigator.push(
+                        context,
+                        profileRules.any((item) => item.id == rule.id)
+                            ? OverwriteView(profileId: profile.id)
+                            : const AddedRulesView(),
+                      ),
+                connected: connected,
+                busy: busy,
+              ),
             ),
-          Expanded(
-            child: _buildRulesContent(
-              context,
-              rules: rules,
-              addedRules: addedRules,
-              matchTarget: matchTarget,
-              onOpenAddedRule: profileRules == null || profile == null
-                  ? null
-                  : (rule) => BaseNavigator.push(
-                      context,
-                      profileRules.any((item) => item.id == rule.id)
-                          ? OverwriteView(profileId: profile.id)
-                          : const AddedRulesView(),
-                    ),
-              connected: connected,
-              busy: busy,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -341,7 +377,7 @@ class _RulesViewState extends ConsumerState<RulesView>
     required bool connected,
     required bool busy,
   }) {
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
 
     if (!connected) {
       return NullStatus(
@@ -417,8 +453,8 @@ class _RuleItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.appLocalizations;
-    final styles = RecordTextStyles.of(context);
+    final l10n = currentAppLocalizations;
+    final styles = PrismRecordText.secondaryOf(context);
     final payload = rule.payload.isEmpty ? rule.type : rule.payload;
     final provider = rule.type == 'RuleSet'
         ? ref
@@ -439,7 +475,7 @@ class _RuleItem extends ConsumerWidget {
       if (route != null && !route.isFirst) Navigator.of(context).pop();
     }
 
-    return RecordListItem(
+    return PrismRecordRow(
       tone: rule.disabled ? RecordTone.muted : RecordTone.neutral,
       onTap: () => showExtend(
         context,
@@ -449,24 +485,24 @@ class _RuleItem extends ConsumerWidget {
           body: _RuleDetails(rule: rule),
         ),
       ),
-      header: RecordHeader(
+      header: PrismRecordHeader(
         trailing: Expanded(
           child: Text(
             '${l10n.ruleHits} ${rule.hitCount} · ${l10n.ruleMisses} ${rule.missCount}',
             textAlign: TextAlign.end,
-            style: styles.muted,
+            style: styles,
           ),
         ),
         children: [
           Text('#${rule.index + 1}'),
           if (isAdded)
-            RecordLabel(
+            PrismRecordTag(
               label: l10n.addedRules,
               onPressed: onOpenAddedRule,
               tone: RecordTone.warning,
             ),
           if (rule.disabled)
-            RecordLabel(label: l10n.ruleDisabled, tone: RecordTone.muted),
+            PrismRecordTag(label: l10n.ruleDisabled, tone: RecordTone.muted),
         ],
       ),
       trailing: Row(
@@ -479,9 +515,9 @@ class _RuleItem extends ConsumerWidget {
               icon: updating
                   ? const SizedBox.square(
                       dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CommonCircleLoading(),
                     )
-                  : const Icon(Symbols.sync),
+                  : const GlyphIcon(AppGlyphs.sync),
             ),
           Semantics(
             label: '${l10n.ruleEnabled}: $payload',
@@ -505,7 +541,7 @@ class _RuleItem extends ConsumerWidget {
                       const TextSpan(text: ')'),
                     ],
                   ),
-            style: styles.primary,
+            style: PrismRecordText.primaryOf(context),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -524,14 +560,16 @@ class _RuleDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.appLocalizations;
+    final l10n = currentAppLocalizations;
 
     return ListView(
-      padding: sectionPagePadding.copyWith(top: context.sheetTopPadding),
+      padding: context.listInsets.page(
+        top: context.contentTopPadding,
+        bottom: 20 + context.bottomInset,
+      ),
       children: [
-        generateSectionV3(
+        generateSection(
           title: l10n.basicInfo,
-          isFirst: true,
           items: [
             for (final (title, value) in [
               (l10n.rule, '#${rule.index + 1}'),
@@ -550,7 +588,13 @@ class _RuleDetails extends StatelessWidget {
               if (rule.missAt != null)
                 (l10n.ruleLastMiss, rule.missAt!.toLocal().showFull),
             ])
-              DetailRow.text(title: title, value: value),
+              ListItem(
+                title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: Text(
+                  value,
+                  style: context.listValueStyle.toTabular,
+                ),
+              ),
           ],
         ),
       ],

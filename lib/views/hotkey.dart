@@ -1,26 +1,37 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide
+        AppShape,
+        AppCorner,
+        BuildContextExtension,
+        ColorExtension,
+        NumExt,
+        commonDuration;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/models.dart' hide IconButtonData;
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/widgets/dialog.dart' show CommonDialog;
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart' show TextButton;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' hide TextButton;
 
-IconData _iconOf(HotAction action) {
+Glyph _glyphOf(HotAction action) {
   return switch (action) {
-    HotAction.view => Symbols.visibility,
-    HotAction.start => Symbols.play_circle,
-    HotAction.exit => Symbols.close,
-    HotAction.mode => Symbols.alt_route,
-    HotAction.ruleMode => Symbols.rule_folder,
-    HotAction.globalMode => Symbols.public,
-    HotAction.directMode => Symbols.near_me,
-    HotAction.proxy => Symbols.shuffle,
-    HotAction.tun => Symbols.vpn_lock,
-    HotAction.copyEnv => Symbols.code,
+    HotAction.view => AppGlyphs.eye,
+    HotAction.start => AppGlyphs.playPause(0),
+    HotAction.exit => AppGlyphs.close,
+    HotAction.mode => AppGlyphs.split,
+    HotAction.ruleMode => AppGlyphs.rules,
+    HotAction.globalMode => AppGlyphs.target,
+    HotAction.directMode => AppGlyphs.locate,
+    HotAction.proxy => AppGlyphs.shuffle,
+    HotAction.tun => AppGlyphs.vpn,
+    HotAction.copyEnv => AppGlyphs.code,
   };
 }
 
@@ -96,26 +107,25 @@ class HotKeyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final labels = ShortcutLabels.host();
-    return CommonScaffold(
-      title: appLocalizations.hotkeyManagement,
-      body: ListView(
-        padding: sectionPagePadding,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(top: 8.ap),
-            child: const _HotKeyIntro(),
-          ),
-          for (final (title, actions) in _sections(appLocalizations))
-            generateSectionV3(
-              title: title,
-              items: [
-                for (final action in actions)
-                  _HotKeyItem(action: action, labels: labels),
-              ],
-            ),
-        ],
+    return PrismPageScope(
+      child: Scaffold(
+        title: appLocalizations.hotkeyManagement,
+        body: SectionsView(
+          bottom: 20,
+          children: [
+            const _HotKeyIntro(),
+            for (final (title, actions) in _sections(appLocalizations))
+              generateSection(
+                title: title,
+                items: [
+                  for (final action in actions)
+                    _HotKeyItem(action: action, labels: labels),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -128,21 +138,24 @@ class _HotKeyIntro extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.listInsets.leading,
+        vertical: 14,
+      ),
       decoration: ShapeDecoration(
-        color: colorScheme.secondaryContainer,
+        color: context.raisedSurfaceLevel.colorOf(colorScheme),
         shape: AppShape.xl,
       ),
       child: Row(
         spacing: 14,
         children: [
-          Icon(Symbols.keyboard, color: colorScheme.onSecondaryContainer),
+          GlyphIcon(AppGlyphs.keyboard, color: colorScheme.primary),
           Expanded(
             child: Text(
-              context.appLocalizations.hotkeyDesc,
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSecondaryContainer,
-              ),
+              currentAppLocalizations.hotkeyDesc,
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
         ],
@@ -157,18 +170,19 @@ class _HotKeyItem extends ConsumerWidget {
   final HotAction action;
   final ShortcutLabels labels;
 
+  static const _removeGlyphSize = 20.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final colorScheme = context.colorScheme;
     final hotKeyAction = ref.watch(getHotKeyActionProvider(action));
     final failure = ref.watch(
       hotKeyFailuresProvider.select((state) => state[action]),
     );
     final key = hotKeyAction.key;
-    return DecorationListItem(
-      contentPadding: EdgeInsets.only(left: 16, right: key == null ? 16 : 6),
-      leading: Icon(_iconOf(action)),
+    return ListItem(
+      leading: GlyphIcon(_glyphOf(action)),
       title: Text(action.label, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: failure == null
           ? null
@@ -176,17 +190,17 @@ class _HotKeyItem extends ConsumerWidget {
               message: failure,
               child: Text(
                 appLocalizations.hotkeyUnavailable,
-                style: context.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.error,
-                ),
+                style: AppTextStyle.footnote
+                    .of(context)
+                    .copyWith(color: colorScheme.error),
               ),
             ),
       trailing: key == null
           ? Text(
               appLocalizations.hotkeyNotSet,
-              style: context.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: AppTextStyle.subheadline
+                  .of(context)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
             )
           : Row(
               mainAxisSize: MainAxisSize.min,
@@ -201,11 +215,11 @@ class _HotKeyItem extends ConsumerWidget {
                   onPressed: () {
                     _saveBinding(ref, HotKeyAction(action: action));
                   },
-                  icon: const Icon(Symbols.close, size: 20),
+                  icon: const GlyphIcon(AppGlyphs.close, size: _removeGlyphSize),
                 ),
               ],
             ),
-      onPressed: () {
+      onTap: () {
         dialogs.showCommonDialog(
           child: HotKeyRecorder(hotKeyAction: hotKeyAction, labels: labels),
         );
@@ -260,14 +274,14 @@ class _KeyCap extends StatelessWidget {
         ? colorScheme.onErrorContainer
         : colorScheme.onSurfaceVariant;
     final textStyle = isLarge
-        ? context.textTheme.titleMedium
-        : context.textTheme.labelMedium;
+        ? AppTextStyle.headline.of(context)
+        : AppTextStyle.caption2.of(context, emphasized: true);
     return Container(
       constraints: BoxConstraints(minWidth: side, minHeight: side),
       padding: EdgeInsets.symmetric(horizontal: isLarge ? 12 : 7),
       decoration: ShapeDecoration(
         color: isPlaceholder
-            ? Colors.transparent
+            ? const Color(0x00000000)
             : isError
             ? colorScheme.errorContainer
             : colorScheme.surfaceContainerHighest,
@@ -282,7 +296,7 @@ class _KeyCap extends StatelessWidget {
         heightFactor: 1,
         child: Text(
           label,
-          style: textStyle?.copyWith(
+          style: textStyle.copyWith(
             fontWeight: FontWeight.w600,
             color: foregroundColor,
           ),
@@ -404,11 +418,11 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
       );
     } else {
       content = Text(
-        context.appLocalizations.pressKeyboard,
+        currentAppLocalizations.pressKeyboard,
         textAlign: TextAlign.center,
-        style: context.textTheme.bodyLarge?.copyWith(
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: AppTextStyle.subheadline
+            .of(context)
+            .copyWith(color: colorScheme.onSurfaceVariant),
       );
     }
     return Container(
@@ -433,7 +447,7 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
     required bool isInvalid,
     required HotKeyAction? conflict,
   }) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final colorScheme = context.colorScheme;
     final (text, color) = switch ((isInvalid, conflict)) {
       (true, _) => (
@@ -457,14 +471,16 @@ class _HotKeyRecorderState extends ConsumerState<HotKeyRecorder> {
       padding: const EdgeInsets.only(top: 12),
       child: Text(
         text,
-        style: context.textTheme.bodyMedium?.copyWith(color: color),
+        style: AppTextStyle.subheadline
+            .of(context)
+            .copyWith(color: color),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final draft = _draft;
     final isComplete = draft.key != null;
     final isValid = isValidHotKey(draft.modifiers, draft.key);

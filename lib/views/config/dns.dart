@@ -2,9 +2,12 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/widgets/config_item.dart';
+import 'package:fl_clash/widgets/input.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart';
 
 List<String> _parseNameserverPolicyValue(String value) {
   return value.splitByMultipleSeparatorsList;
@@ -161,7 +164,6 @@ class NameserverPolicyItem extends ConsumerWidget {
     return ListItem.open(
       title: Text(appLocalizations.nameserverPolicy),
       subtitle: Text(appLocalizations.nameserverPolicyDesc),
-      blur: false,
       widget: MapInputPage(
         title: appLocalizations.nameserverPolicy,
         map: nameserverPolicy,
@@ -188,7 +190,7 @@ class DnsOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return generateSectionV3(
+    return generateSection(
       title: context.appLocalizations.options,
       items: [
         const StatusItem(),
@@ -281,7 +283,6 @@ class ProxyServerNameserverPolicyItem extends ConsumerWidget {
     return ListItem.open(
       title: Text(appLocalizations.proxyNameserverPolicy),
       subtitle: Text(appLocalizations.proxyNameserverPolicyDesc),
-      blur: false,
       widget: MapInputPage(
         title: appLocalizations.proxyNameserverPolicy,
         map: policy,
@@ -310,7 +311,7 @@ class FallbackFilterOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return generateSectionV3(
+    return generateSection(
       title: context.appLocalizations.fallbackFilter,
       items: [
         _dnsToggle(
@@ -361,13 +362,9 @@ class DnsListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: sectionPagePadding.copyWith(
-        bottom:
-            sectionPagePadding.bottom + MediaQuery.paddingOf(context).bottom,
-      ),
+    return SectionsView(
       children: [
-        generateSectionV3(isFirst: true, items: const [OverrideItem()]),
+        generateSection(items: const [OverrideItem()]),
         const DnsOptions(),
         const FallbackFilterOptions(),
       ],

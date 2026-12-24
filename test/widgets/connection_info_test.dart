@@ -1,4 +1,5 @@
 import 'package:fl_clash/views/dashboard/widgets/connection_info.dart';
+import 'package:fl_clash/views/dashboard/prism_cards.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,7 +28,7 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('2')).dx,
-      lessThan(tester.getRect(find.byType(OutlinedButton)).center.dx),
+      lessThan(tester.getRect(find.byType(DashboardCard)).center.dx),
     );
 
     count = 5;

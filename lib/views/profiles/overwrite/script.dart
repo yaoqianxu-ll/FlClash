@@ -1,9 +1,19 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppCorner, BuildContextExtension, ColorExtension, TextStyleExtension;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/config/scripts.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/profile_id.dart';
+import 'package:fl_clash/widgets/widgets.dart'
+    hide Info, InfoHeader, ProfileIdProvider;
+import 'package:material_ui/material_ui.dart' hide Card, IconButton, Scaffold;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide
+        AdaptiveSizeExt,
+        BaseNavigator,
+        DecorationListItem,
+        commonDuration;
 
 class ScriptContent extends ConsumerWidget {
   const ScriptContent({super.key});
@@ -24,7 +34,7 @@ class ScriptContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
-    final appLocalizations = context.appLocalizations;
+    final appLocalizations = currentAppLocalizations;
     final profileId = ProfileIdProvider.of(context)!.profileId;
     final scriptId = ref.watch(
       profileProvider(profileId).select((state) => state?.scriptId),
@@ -36,7 +46,12 @@ class ScriptContent extends ConsumerWidget {
         SliverToBoxAdapter(
           child: Column(
             children: [
-              InfoHeader(info: Info(label: appLocalizations.overrideScript)),
+              InfoHeader(
+                info: Info(
+                  label: appLocalizations.overrideScript,
+                  glyph: AppGlyphs.code,
+                ),
+              ),
             ],
           ),
         ),

@@ -1,17 +1,27 @@
 import 'package:defer_pointer/defer_pointer.dart';
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/widgets/widgets.dart' hide showSheet;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart'
+    hide
+        ThemeMode,
+        ActivateBox,
+        BackLayerScope,
+        BottomInsetScope,
+        AdaptiveSizeExt,
+        commonDuration;
 
 import 'widget_registry.dart';
 import 'widgets/core_status_button.dart';
 import 'widgets/start_button.dart';
 
-typedef _IsEditWidgetBuilder = Widget Function(bool isEdit);
+typedef _IsEditWidgetBuilder = Widget Function(bool isEdit, bool canAdd);
 
 const _compactCrossAxisCount = 8;
 const _mediumCrossAxisCount = 12;
@@ -19,6 +29,7 @@ const _maxCrossAxisCount = 16;
 const _mediumGridBreakpoint = 480.0;
 const _maxGridBreakpoint = 840.0;
 const _maxGridWidth = 280.0 * _maxCrossAxisCount / 4;
+const _startButtonRoom = 76.0;
 
 class DashboardView extends ConsumerStatefulWidget {
   const DashboardView({super.key});
@@ -31,6 +42,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   final key = GlobalKey<SuperGridState>();
   final _isEditNotifier = ValueNotifier<bool>(false);
   final _addedWidgetsNotifier = ValueNotifier<List<GridItem>>([]);
+  late final Listenable _state = Listenable.merge([
+    _isEditNotifier,
+    _addedWidgetsNotifier,
+  ]);
 
   @override
   void initState() {
@@ -63,71 +78,58 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   }
 
   Widget _buildIsEdit(_IsEditWidgetBuilder builder) {
-    return ValueListenableBuilder(
-      valueListenable: _isEditNotifier,
-      builder: (_, isEdit, _) {
-        return builder(isEdit);
-      },
+    return ListenableBuilder(
+      listenable: _state,
+      builder: (_, _) => builder(
+        _isEditNotifier.value,
+        _addedWidgetsNotifier.value.isNotEmpty,
+      ),
     );
   }
 
-  List<Widget> _buildActions(bool isEdit) {
+  List<Widget> _buildActions(bool isEdit, bool canAdd) {
+    final appLocalizations = currentAppLocalizations;
     return [
-      if (!isEdit) const CoreStatusButton(),
-      if (isEdit)
-        ValueListenableBuilder(
-          valueListenable: _addedWidgetsNotifier,
-          builder: (_, addedChildren, child) {
-            if (addedChildren.isEmpty) {
-              return Container();
-            }
-            return child!;
-          },
-          child: IconButton(
-            tooltip: context.appLocalizations.addWidget,
-            onPressed: () {
-              _showAddWidgetsModal();
-            },
-            icon: const Icon(Symbols.add_circle),
-          ),
+      if (isEdit && canAdd)
+        IconButton(
+          tooltip: appLocalizations.addWidget,
+          onPressed: _showAddWidgetsModal,
+          icon: const GlyphIcon(AppGlyphs.addCircle),
         ),
       FadeRotationScaleBox(
         child: isEdit
             ? IconButton(
-                tooltip: context.appLocalizations.save,
-                key: const ValueKey(true),
-                icon: const Icon(Symbols.save, key: ValueKey('save-icon')),
+                key: const ValueKey('save-icon'),
+                tooltip: appLocalizations.save,
                 onPressed: _handleSaveAndExit,
+                icon: const GlyphIcon(AppGlyphs.check),
               )
             : IconButton(
-                tooltip: context.appLocalizations.edit,
-                key: const ValueKey(false),
-                icon: const Icon(Symbols.edit, key: ValueKey('edit-icon')),
+                key: const ValueKey('edit-icon'),
+                tooltip: appLocalizations.edit,
                 onPressed: _handleEnterEdit,
+                icon: const GlyphIcon(AppGlyphs.edit),
               ),
       ),
     ];
   }
 
   void _showAddWidgetsModal() {
-    showSheet(
+    showSheet<void>(
+      context: context,
       builder: (_) {
         return ValueListenableBuilder(
           valueListenable: _addedWidgetsNotifier,
           builder: (_, value, _) {
-            return AdaptiveSheetScaffold(
-              body: _AddDashboardWidgetModal(
-                items: value,
-                onAdd: (gridItem) {
-                  key.currentState?.handleAdd(gridItem);
-                },
-              ),
-              title: context.appLocalizations.add,
+            return _AddDashboardWidgetModal(
+              items: value,
+              onAdd: (gridItem) {
+                key.currentState?.handleAdd(gridItem);
+              },
             );
           },
         );
       },
-      context: context,
     );
   }
 
@@ -206,10 +208,57 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         .update((state) => state.copyWith(dashboardWidgets: dashboardWidgets));
   }
 
+  Widget _buildGrid(bool isEdit, List<GridItem> children) {
+    final spacing = 14.mAp;
+    return Builder(
+      builder: (context) => SingleChildScrollView(
+        padding: context.listInsets.page(
+          top: context.contentTopPadding,
+          bottom: 16 + context.bottomInset + _startButtonRoom,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxGridWidth),
+            child: LayoutBuilder(
+              builder: (_, constraints) {
+                final columns = switch (constraints.maxWidth) {
+                  < _mediumGridBreakpoint => _compactCrossAxisCount,
+                  <= _maxGridBreakpoint => _mediumCrossAxisCount,
+                  _ => _maxCrossAxisCount,
+                };
+                return isEdit
+                    ? BackLayerScope(
+                        onBack: _handleBack,
+                        onDeactivate: _handleExitEdit,
+                        child: SuperGrid(
+                          key: key,
+                          crossAxisCount: columns,
+                          crossAxisSpacing: spacing,
+                          mainAxisSpacing: spacing,
+                          children: children,
+                          onUpdate: () {
+                            _handleSave();
+                          },
+                        ),
+                      )
+                    : Grid(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: spacing,
+                        mainAxisSpacing: spacing,
+                        children: children,
+                      );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dashboardState = ref.watch(dashboardStateProvider);
-    final spacing = 14.mAp;
     final children = [
       ...dashboardState.dashboardWidgets
           .where(
@@ -217,55 +266,23 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           )
           .map((item) => item.widget),
     ];
-    return _buildIsEdit(
-      (isEdit) => CommonScaffold(
-        title: context.appLocalizations.dashboard,
-        actions: _buildActions(isEdit),
-        floatingActionButton: const StartButton(),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: Builder(
-            builder: (context) => SingleChildScrollView(
-              padding: const EdgeInsets.all(
-                16,
-              ).copyWith(bottom: 16 + BottomInsetScope.of(context)),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _maxGridWidth),
-                  child: LayoutBuilder(
-                    builder: (_, constraints) {
-                      final columns = switch (constraints.maxWidth) {
-                        < _mediumGridBreakpoint => _compactCrossAxisCount,
-                        <= _maxGridBreakpoint => _mediumCrossAxisCount,
-                        _ => _maxCrossAxisCount,
-                      };
-                      return isEdit
-                          ? BackLayerScope(
-                              onBack: _handleBack,
-                              onDeactivate: _handleExitEdit,
-                              child: SuperGrid(
-                                key: key,
-                                crossAxisCount: columns,
-                                crossAxisSpacing: spacing,
-                                mainAxisSpacing: spacing,
-                                children: children,
-                                onUpdate: () {
-                                  _handleSave();
-                                },
-                              ),
-                            )
-                          : Grid(
-                              crossAxisCount: columns,
-                              crossAxisSpacing: spacing,
-                              mainAxisSpacing: spacing,
-                              children: children,
-                            );
-                    },
-                  ),
-                ),
+    return PrismPageScope(
+      child: _buildIsEdit(
+        (isEdit, canAdd) => Scaffold(
+          backgroundColor: SurfaceLevel.page.colorOf(context.colorScheme),
+          title: currentAppLocalizations.dashboard,
+          statusActions: [if (!isEdit) const CoreStatusButton()],
+          actions: _buildActions(isEdit, canAdd),
+          body: Stack(
+            children: [
+              Positioned.fill(child: _buildGrid(isEdit, children)),
+              PositionedDirectional(
+                start: 0,
+                end: 0,
+                bottom: 16 + context.bottomInset,
+                child: const Center(child: StartButton()),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -282,26 +299,37 @@ class _AddDashboardWidgetModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DeferredPointerHandler(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Grid(
-          crossAxisCount: 8,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          children: items
-              .map(
-                (item) => item.wrap(
-                  builder: (child) {
-                    return _AddedContainer(
-                      onAdd: () {
-                        onAdd(item);
+      child: PrismPageScope(
+        child: Scaffold(
+          backgroundColor: SurfaceLevel.page.colorOf(context.colorScheme),
+          title: currentAppLocalizations.add,
+          body: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              context.contentTopPadding,
+              16,
+              16 + context.bottomInset,
+            ),
+            child: Grid(
+              crossAxisCount: 8,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              children: items
+                  .map(
+                    (item) => item.wrap(
+                      builder: (child) {
+                        return _AddedContainer(
+                          onAdd: () {
+                            onAdd(item);
+                          },
+                          child: child,
+                        );
                       },
-                      child: child,
-                    );
-                  },
-                ),
-              )
-              .toList(),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
         ),
       ),
     );
@@ -351,20 +379,12 @@ class _AddedContainerState extends State<_AddedContainer> {
           right: -8,
           child: DeferPointer(
             child: ExcludeFocus(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: IconButton.filled(
-                  tooltip: context.appLocalizations.add,
-                  iconSize: 20,
-                  padding: const EdgeInsets.all(2),
-                  style: IconButton.styleFrom(
-                    backgroundColor: context.colorScheme.primary,
-                    foregroundColor: context.colorScheme.onPrimary,
-                  ),
-                  onPressed: _handleAdd,
-                  icon: const Icon(Symbols.add),
-                ),
+              child: IconButton.filled(
+                tooltip: currentAppLocalizations.add,
+                onPressed: _handleAdd,
+                iconSize: 16,
+                padding: const EdgeInsets.all(4),
+                icon: const GlyphIcon(AppGlyphs.add),
               ),
             ),
           ),

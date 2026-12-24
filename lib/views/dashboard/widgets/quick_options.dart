@@ -1,23 +1,28 @@
-import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/common.dart'
+    hide AppShape, AppRadius, AppCorner, BuildContextExtension, ColorExtension;
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' hide commonDuration, showSheet;
+import 'package:prism_ui/prism_ui.dart' as pr;
+
+import '../prism_cards.dart';
 
 class _QuickSwitchCard extends ConsumerWidget {
   const _QuickSwitchCard({
     required this.label,
-    required this.iconData,
+    required this.glyph,
     this.itemsBuilder,
     required this.selector,
     required this.onChanged,
   });
 
   final String label;
-  final IconData iconData;
+  final Glyph glyph;
   final List<Widget> Function(WidgetRef ref)? itemsBuilder;
   final ProviderListenable<bool> selector;
   final void Function(WidgetRef ref, bool value) onChanged;
@@ -30,12 +35,17 @@ class _QuickSwitchCard extends ConsumerWidget {
       context: context,
       builder: (_) {
         return AdaptiveSheetScaffold(
-          body: Consumer(
-            builder: (_, ref, _) => ListView(
+          body: Builder(
+            builder: (context) => pr.MeasureScope(
+              measure: pr.Measure.of(context, 1),
+              child: Consumer(
+                builder: (_, ref, _) => ListView(
               padding: sectionPagePadding,
-              children: [
-                generateSectionV3(isFirst: true, items: itemsBuilder(ref)),
-              ],
+                  children: [
+                    generateSectionV3(isFirst: true, items: itemsBuilder(ref)),
+                  ],
+                ),
+              ),
             ),
           ),
           title: label,
@@ -46,46 +56,46 @@ class _QuickSwitchCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = currentAppLocalizations;
     final itemsBuilder = this.itemsBuilder;
+    final value = ref.watch(selector);
     return SizedBox(
       height: getWidgetHeight(1),
-      child: CommonCard(
-        radius: AppCorner.lg,
+      child: DashboardCard(
         onPressed: itemsBuilder == null
-            ? () => onChanged(ref, !ref.read(selector))
+            ? () => onChanged(ref, !value)
             : () => _showOptions(context, itemsBuilder),
-        info: Info(label: label, iconData: iconData),
-        child: Container(
-          padding: baseInfoEdgeInsets.copyWith(top: 4, bottom: 8, right: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                flex: 1,
-                child: TooltipText(
-                  text: Text(
-                    itemsBuilder == null
-                        ? context.appLocalizations.toggle
-                        : context.appLocalizations.options,
+        child: Row(
+          spacing: 12,
+          children: [
+            GlyphIcon(glyph, size: 22, color: context.colorScheme.primary),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleSmall?.adjustSize(-2).toLight,
+                    style: AppTextStyle.callout.of(context, emphasized: true),
                   ),
-                ),
+                  Text(
+                    itemsBuilder == null
+                        ? appLocalizations.toggle
+                        : appLocalizations.options,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: dashboardCardNoteOf(context),
+                  ),
+                ],
               ),
-              Consumer(
-                builder: (_, ref, _) {
-                  return Switch(
-                    value: ref.watch(selector),
-                    onChanged: (value) => onChanged(ref, value),
-                  );
-                },
-              ),
-            ],
-          ),
+            ),
+            Switch(
+              value: value,
+              onChanged: (next) => onChanged(ref, next),
+            ),
+          ],
         ),
       ),
     );
@@ -98,8 +108,8 @@ class TUNButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _QuickSwitchCard(
-      label: context.appLocalizations.tun,
-      iconData: Symbols.stacked_line_chart,
+      label: currentAppLocalizations.tun,
+      glyph: AppGlyphs.layers,
       itemsBuilder: (_) => [
         if (system.isDesktop) const TUNItem(),
         const TunStackItem(),
@@ -121,8 +131,8 @@ class SystemProxyButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _QuickSwitchCard(
-      label: context.appLocalizations.systemProxy,
-      iconData: Symbols.shuffle,
+      label: currentAppLocalizations.systemProxy,
+      glyph: AppGlyphs.shuffle,
       itemsBuilder: (_) => const [SystemProxyItem(), BypassDomainItem()],
       selector: networkSettingProvider.select((state) => state.systemProxy),
       onChanged: (ref, value) {
@@ -141,7 +151,7 @@ class VpnButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return _QuickSwitchCard(
       label: 'VPN',
-      iconData: Symbols.stacked_line_chart,
+      glyph: AppGlyphs.vpn,
       itemsBuilder: (_) => const [
         VPNItem(),
         VpnSystemProxyItem(),
@@ -164,8 +174,8 @@ class AllowLanButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _QuickSwitchCard(
-      label: context.appLocalizations.allowLan,
-      iconData: Symbols.lan,
+      label: currentAppLocalizations.allowLan,
+      glyph: AppGlyphs.devices,
       itemsBuilder: (ref) => [
         const AllowLanItem(),
         const PortItem(),
@@ -191,7 +201,7 @@ class Ipv6Button extends StatelessWidget {
   Widget build(BuildContext context) {
     return _QuickSwitchCard(
       label: 'IPv6',
-      iconData: Symbols.language,
+      glyph: AppGlyphs.language,
       selector: patchClashConfigProvider.select((state) => state.ipv6),
       onChanged: (ref, value) {
         ref
@@ -208,8 +218,8 @@ class ExternalControllerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _QuickSwitchCard(
-      label: context.appLocalizations.externalController,
-      iconData: Symbols.api,
+      label: currentAppLocalizations.externalController,
+      glyph: AppGlyphs.code,
       itemsBuilder: (_) => const [ExternalControllerItem()],
       selector: patchClashConfigProvider.select(
         (state) => state.externalController.isNotEmpty,
