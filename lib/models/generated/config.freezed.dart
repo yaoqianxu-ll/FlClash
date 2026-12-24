@@ -2461,7 +2461,7 @@ as double,
 /// @nodoc
 mixin _$ThemeProps {
 
- int? get primaryColor; List<int> get primaryColors;@JsonKey(unknownEnumValue: ThemeMode.system) ThemeMode get themeMode;@JsonKey(readValue: _readColorStyle) ColorStyle get colorStyle; bool get pureBlack; bool get monochromeTrayIcon; bool get predictiveBack; bool get sidebarBlur; bool get filledPrefixIcons;@JsonKey(readValue: _readLiquidGlass) LiquidGlassMode get liquidGlass; TextScale get textScale;@JsonKey(name: 'systemFontFamily') String? get fontFamily;
+ int? get primaryColor; List<int> get primaryColors;@JsonKey(unknownEnumValue: ThemeMode.system) ThemeMode get themeMode;@JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid) ColorStyle get colorStyle; bool get pureBlack; bool get monochromeTrayIcon; bool get predictiveBack; bool get sidebarBlur; bool get filledPrefixIcons;@JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none) LiquidGlassMode get liquidGlass; TextScale get textScale;@JsonKey(name: 'systemFontFamily') String? get fontFamily;
 /// Create a copy of ThemeProps
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2499,7 +2499,7 @@ abstract mixin class $ThemePropsCopyWith<$Res>  {
   factory $ThemePropsCopyWith(ThemeProps value, $Res Function(ThemeProps) _then) = _$ThemePropsCopyWithImpl;
 @useResult
 $Res call({
- int? primaryColor, List<int> primaryColors,@JsonKey(unknownEnumValue: ThemeMode.system) ThemeMode themeMode,@JsonKey(readValue: _readColorStyle) ColorStyle colorStyle, bool pureBlack, bool monochromeTrayIcon, bool predictiveBack, bool sidebarBlur, bool filledPrefixIcons,@JsonKey(readValue: _readLiquidGlass) LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily
+ int? primaryColor, List<int> primaryColors,@JsonKey(unknownEnumValue: ThemeMode.system) ThemeMode themeMode,@JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid) ColorStyle colorStyle, bool pureBlack, bool monochromeTrayIcon, bool predictiveBack, bool sidebarBlur, bool filledPrefixIcons,@JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none) LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily
 });
 
 
@@ -2624,7 +2624,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors, @JsonKey(unknownEnumValue: ThemeMode.system)  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle)  ColorStyle colorStyle,  bool pureBlack,  bool monochromeTrayIcon,  bool predictiveBack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors, @JsonKey(unknownEnumValue: ThemeMode.system)  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid)  ColorStyle colorStyle,  bool pureBlack,  bool monochromeTrayIcon,  bool predictiveBack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThemeProps() when $default != null:
 return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.monochromeTrayIcon,_that.predictiveBack,_that.sidebarBlur,_that.filledPrefixIcons,_that.liquidGlass,_that.textScale,_that.fontFamily);case _:
@@ -2645,7 +2645,7 @@ return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.col
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors, @JsonKey(unknownEnumValue: ThemeMode.system)  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle)  ColorStyle colorStyle,  bool pureBlack,  bool monochromeTrayIcon,  bool predictiveBack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? primaryColor,  List<int> primaryColors, @JsonKey(unknownEnumValue: ThemeMode.system)  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid)  ColorStyle colorStyle,  bool pureBlack,  bool monochromeTrayIcon,  bool predictiveBack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)  $default,) {final _that = this;
 switch (_that) {
 case _ThemeProps():
 return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.monochromeTrayIcon,_that.predictiveBack,_that.sidebarBlur,_that.filledPrefixIcons,_that.liquidGlass,_that.textScale,_that.fontFamily);case _:
@@ -2665,7 +2665,7 @@ return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.col
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? primaryColor,  List<int> primaryColors, @JsonKey(unknownEnumValue: ThemeMode.system)  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle)  ColorStyle colorStyle,  bool pureBlack,  bool monochromeTrayIcon,  bool predictiveBack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? primaryColor,  List<int> primaryColors, @JsonKey(unknownEnumValue: ThemeMode.system)  ThemeMode themeMode, @JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid)  ColorStyle colorStyle,  bool pureBlack,  bool monochromeTrayIcon,  bool predictiveBack,  bool sidebarBlur,  bool filledPrefixIcons, @JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none)  LiquidGlassMode liquidGlass,  TextScale textScale, @JsonKey(name: 'systemFontFamily')  String? fontFamily)?  $default,) {final _that = this;
 switch (_that) {
 case _ThemeProps() when $default != null:
 return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.colorStyle,_that.pureBlack,_that.monochromeTrayIcon,_that.predictiveBack,_that.sidebarBlur,_that.filledPrefixIcons,_that.liquidGlass,_that.textScale,_that.fontFamily);case _:
@@ -2680,7 +2680,7 @@ return $default(_that.primaryColor,_that.primaryColors,_that.themeMode,_that.col
 @JsonSerializable()
 
 class _ThemeProps implements ThemeProps {
-  const _ThemeProps({this.primaryColor,  List<int> primaryColors = defaultPrimaryColors, @JsonKey(unknownEnumValue: ThemeMode.system) this.themeMode = ThemeMode.system, @JsonKey(readValue: _readColorStyle) this.colorStyle = ColorStyle.vivid, this.pureBlack = false, this.monochromeTrayIcon = true, this.predictiveBack = true, this.sidebarBlur = false, this.filledPrefixIcons = false, @JsonKey(readValue: _readLiquidGlass) this.liquidGlass = LiquidGlassMode.none, this.textScale = const TextScale(), @JsonKey(name: 'systemFontFamily') this.fontFamily}): _primaryColors = primaryColors;
+  const _ThemeProps({this.primaryColor,  List<int> primaryColors = defaultPrimaryColors, @JsonKey(unknownEnumValue: ThemeMode.system) this.themeMode = ThemeMode.system, @JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid) this.colorStyle = ColorStyle.vivid, this.pureBlack = false, this.monochromeTrayIcon = true, this.predictiveBack = true, this.sidebarBlur = false, this.filledPrefixIcons = false, @JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none) this.liquidGlass = LiquidGlassMode.none, this.textScale = const TextScale(), @JsonKey(name: 'systemFontFamily') this.fontFamily}): _primaryColors = primaryColors;
   factory _ThemeProps.fromJson(Map<String, dynamic> json) => _$ThemePropsFromJson(json);
 
 @override final  int? primaryColor;
@@ -2692,13 +2692,13 @@ class _ThemeProps implements ThemeProps {
 }
 
 @override@JsonKey(unknownEnumValue: ThemeMode.system) final  ThemeMode themeMode;
-@override@JsonKey(readValue: _readColorStyle) final  ColorStyle colorStyle;
+@override@JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid) final  ColorStyle colorStyle;
 @override@JsonKey() final  bool pureBlack;
 @override@JsonKey() final  bool monochromeTrayIcon;
 @override@JsonKey() final  bool predictiveBack;
 @override@JsonKey() final  bool sidebarBlur;
 @override@JsonKey() final  bool filledPrefixIcons;
-@override@JsonKey(readValue: _readLiquidGlass) final  LiquidGlassMode liquidGlass;
+@override@JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none) final  LiquidGlassMode liquidGlass;
 @override@JsonKey() final  TextScale textScale;
 @override@JsonKey(name: 'systemFontFamily') final  String? fontFamily;
 
@@ -2737,7 +2737,7 @@ abstract mixin class _$ThemePropsCopyWith<$Res> implements $ThemePropsCopyWith<$
   factory _$ThemePropsCopyWith(_ThemeProps value, $Res Function(_ThemeProps) _then) = __$ThemePropsCopyWithImpl;
 @override @useResult
 $Res call({
- int? primaryColor, List<int> primaryColors,@JsonKey(unknownEnumValue: ThemeMode.system) ThemeMode themeMode,@JsonKey(readValue: _readColorStyle) ColorStyle colorStyle, bool pureBlack, bool monochromeTrayIcon, bool predictiveBack, bool sidebarBlur, bool filledPrefixIcons,@JsonKey(readValue: _readLiquidGlass) LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily
+ int? primaryColor, List<int> primaryColors,@JsonKey(unknownEnumValue: ThemeMode.system) ThemeMode themeMode,@JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid) ColorStyle colorStyle, bool pureBlack, bool monochromeTrayIcon, bool predictiveBack, bool sidebarBlur, bool filledPrefixIcons,@JsonKey(readValue: _readLiquidGlass, unknownEnumValue: LiquidGlassMode.none) LiquidGlassMode liquidGlass, TextScale textScale,@JsonKey(name: 'systemFontFamily') String? fontFamily
 });
 
 

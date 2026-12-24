@@ -1,6 +1,7 @@
 import 'package:fl_clash/common/app_ports.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/views.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,12 +19,14 @@ class Navigation implements NavigationPort {
       NavigationItem(
         keep: false,
         icon: const Icon(Symbols.space_dashboard),
+        glyph: AppGlyphs.dashboard,
         label: PageLabel.dashboard,
         builder: (_) =>
             const DashboardView(key: GlobalObjectKey(PageLabel.dashboard)),
       ),
       NavigationItem(
         icon: const Icon(Symbols.article),
+        glyph: AppGlyphs.proxies,
         label: PageLabel.proxies,
         builder: (_) =>
             const ProxiesView(key: GlobalObjectKey(PageLabel.proxies)),
@@ -33,12 +36,14 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         icon: const Icon(Symbols.folder),
+        glyph: AppGlyphs.profiles,
         label: PageLabel.profiles,
         builder: (_) =>
             const ProfilesView(key: GlobalObjectKey(PageLabel.profiles)),
       ),
       NavigationItem(
         icon: const Icon(Symbols.dns),
+        glyph: AppGlyphs.dns,
         label: PageLabel.dnsQueries,
         builder: (_) =>
             const DnsQueriesView(key: GlobalObjectKey(PageLabel.dnsQueries)),
@@ -46,6 +51,7 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         icon: const Icon(Symbols.view_timeline),
+        glyph: AppGlyphs.requests,
         label: PageLabel.requests,
         builder: (_) =>
             const RequestsView(key: GlobalObjectKey(PageLabel.requests)),
@@ -53,6 +59,7 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         icon: const Icon(Symbols.ballot),
+        glyph: AppGlyphs.connections,
         label: PageLabel.connections,
         builder: (_) =>
             const ConnectionsView(key: GlobalObjectKey(PageLabel.connections)),
@@ -60,12 +67,14 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         icon: const Icon(Symbols.rule),
+        glyph: AppGlyphs.rules,
         label: PageLabel.rules,
         builder: (_) => const RulesView(key: GlobalObjectKey(PageLabel.rules)),
         modes: [NavigationItemMode.more],
       ),
       NavigationItem(
         icon: const Icon(Symbols.home_storage),
+        glyph: AppGlyphs.resources,
         label: PageLabel.resources,
         builder: (_) =>
             const ResourcesView(key: GlobalObjectKey(PageLabel.resources)),
@@ -73,6 +82,7 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         icon: const Icon(Symbols.hub),
+        glyph: AppGlyphs.nodeGroup,
         label: PageLabel.networking,
         builder: (_) =>
             const NetworkingView(key: GlobalObjectKey(PageLabel.networking)),
@@ -80,6 +90,7 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         icon: const Icon(Symbols.bug_report),
+        glyph: AppGlyphs.logs,
         label: PageLabel.logs,
         builder: (_) => const LogsView(key: GlobalObjectKey(PageLabel.logs)),
         modes: openLogs
@@ -88,6 +99,7 @@ class Navigation implements NavigationPort {
       ),
       NavigationItem(
         icon: const Icon(Symbols.handyman),
+        glyph: AppGlyphs.tools,
         label: PageLabel.tools,
         builder: (_) => const ToolsView(key: GlobalObjectKey(PageLabel.tools)),
         modes: [NavigationItemMode.desktop, NavigationItemMode.mobile],

@@ -1,18 +1,21 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/hotkey.dart';
-import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' show dirname, join;
+import 'package:prism_ui/prism_ui.dart' hide ThemeMode;
 
 import 'config/advanced.dart';
 import 'config/general.dart';
@@ -27,35 +30,27 @@ class ToolsView extends ConsumerStatefulWidget {
 }
 
 class _ToolViewState extends ConsumerState<ToolsView> {
+  late final ScrollController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = sheetScrollController(context);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
-    final description = navigationItem.label.description;
     return ListItem.open(
-      leading: navigationItem.icon,
+      leading: GlyphIcon(navigationItem.glyph ?? AppGlyphs.tools),
       title: Text(navigationItem.label.label),
-      subtitle: description != null ? Text(description) : null,
-      widget: navigationItem.builder(context),
+      builder: navigationItem.builder,
+      forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
     );
-  }
-
-  List<Widget> _otherItems(bool enableDeveloperMode) {
-    return [
-      const _DisclaimerItem(),
-      if (enableDeveloperMode) const _DeveloperItem(),
-      const _InfoItem(),
-    ];
-  }
-
-  List<Widget> _settingItems() {
-    return [
-      const _GeneralItem(),
-      const _LocaleItem(),
-      const _ThemeItem(),
-      const _AdvancedConfigItem(),
-      if (system.isDesktop) const _HotkeyItem(),
-      if (system.isWindows) const _LoopbackItem(),
-      if (system.isAndroid) const _AccessItem(),
-      const _BackupItem(),
-    ];
   }
 
   @override
@@ -66,33 +61,45 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final navigationItems = ref.watch(
       moreToolsSelectorStateProvider.select((state) => state.navigationItems),
     );
-    final appLocalizations = context.appLocalizations;
-    final hasMore = navigationItems.isNotEmpty;
-    return CommonScaffold(
-      title: appLocalizations.tools,
-      body: ListView(
-        key: toolsStoreKey,
-        padding: sectionPagePadding,
-        children: [
-          if (hasMore)
-            generateSectionV3(
-              title: appLocalizations.more,
-              isFirst: true,
-              items: [
-                for (final navigationItem in navigationItems)
-                  _buildNavigationMenuItem(navigationItem),
-              ],
-            ),
-          generateSectionV3(
-            title: appLocalizations.settings,
-            isFirst: !hasMore,
-            items: _settingItems(),
-          ),
-          generateSectionV3(
-            title: appLocalizations.other,
-            items: _otherItems(developerMode),
-          ),
+    final items = [
+      if (navigationItems.isNotEmpty)
+        generateSection(
+          items: navigationItems.map(_buildNavigationMenuItem),
+        ),
+      generateSection(
+        title: currentAppLocalizations.settings,
+        items: [
+          const _GeneralItem(),
+          const _LocaleItem(),
+          const _ThemeItem(),
+          const _AdvancedConfigItem(),
+          if (system.isDesktop) const _HotkeyItem(),
+          if (system.isWindows) const _LoopbackItem(),
+          if (system.isAndroid) const _AccessItem(),
+          const _BackupItem(),
         ],
+      ),
+      generateSection(
+        title: currentAppLocalizations.other,
+        items: [
+          const _DisclaimerItem(),
+          if (developerMode) const _DeveloperItem(),
+          const _InfoItem(),
+        ],
+      ),
+    ];
+    return PrismPageScope(
+      child: Scaffold(
+      title: currentAppLocalizations.tools,
+      body: Builder(
+        builder: (context) => SectionsView.builder(
+          key: toolsStoreKey,
+          controller: _controller,
+          itemCount: items.length,
+          itemBuilder: (_, index) => items[index],
+          bottom: 20,
+        ),
+      ),
       ),
     );
   }
@@ -101,8 +108,8 @@ class _ToolViewState extends ConsumerState<ToolsView> {
 class _LocaleItem extends ConsumerWidget {
   const _LocaleItem();
 
-  String _getLocaleString(BuildContext context, Locale? locale) {
-    if (locale == null) return context.appLocalizations.defaultText;
+  String _getLocaleString(Locale? locale) {
+    if (locale == null) return currentAppLocalizations.defaultText;
     return locale.label;
   }
 
@@ -113,17 +120,15 @@ class _LocaleItem extends ConsumerWidget {
     );
     final currentLocale = getLocaleForString(locale);
     return ListItem<Locale?>.options(
-      leading: const Icon(Symbols.language),
-      title: Text(context.appLocalizations.language),
-      subtitle: Text(_getLocaleString(context, currentLocale)),
-      dialogTitle: context.appLocalizations.language,
+      leading: const GlyphIcon(AppGlyphs.language),
+      title: Text(currentAppLocalizations.language),
       options: [null, ...AppLocalizations.delegate.supportedLocales],
       onChanged: (Locale? locale) {
         ref
             .read(appSettingProvider.notifier)
             .update((state) => state.copyWith(locale: locale?.toString()));
       },
-      textBuilder: (locale) => _getLocaleString(context, locale),
+      textBuilder: (locale) => _getLocaleString(locale),
       value: currentLocale,
     );
   }
@@ -135,10 +140,9 @@ class _ThemeItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.style),
-      title: Text(context.appLocalizations.theme),
-      subtitle: Text(context.appLocalizations.themeDesc),
-      widget: const ThemeView(),
+      leading: const GlyphIcon(AppGlyphs.palette),
+      title: Text(currentAppLocalizations.theme),
+      builder: (_) => const ThemeView(),
     );
   }
 }
@@ -149,10 +153,9 @@ class _BackupItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.cloud_sync),
-      title: Text(context.appLocalizations.backupAndRestore),
-      subtitle: Text(context.appLocalizations.backupAndRestoreDesc),
-      widget: const BackupAndRestore(),
+      leading: const GlyphIcon(AppGlyphs.backupRestore),
+      title: Text(currentAppLocalizations.backupAndRestore),
+      builder: (_) => const BackupAndRestore(),
     );
   }
 }
@@ -163,10 +166,9 @@ class _HotkeyItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.keyboard),
-      title: Text(context.appLocalizations.hotkeyManagement),
-      subtitle: Text(context.appLocalizations.hotkeyManagementDesc),
-      widget: const HotKeyView(),
+      leading: const GlyphIcon(AppGlyphs.keyboard),
+      title: Text(currentAppLocalizations.hotkeyManagement),
+      builder: (_) => const HotKeyView(),
     );
   }
 }
@@ -177,9 +179,8 @@ class _LoopbackItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem(
-      leading: const Icon(Symbols.lock),
-      title: Text(context.appLocalizations.loopback),
-      subtitle: Text(context.appLocalizations.loopbackDesc),
+      leading: const GlyphIcon(AppGlyphs.lock),
+      title: Text(currentAppLocalizations.loopback),
       onTap: () {
         windows?.runas(
           '"${join(dirname(Platform.resolvedExecutable), "EnableLoopback.exe")}"',
@@ -196,10 +197,9 @@ class _AccessItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.view_list),
-      title: Text(context.appLocalizations.accessControl),
-      subtitle: Text(context.appLocalizations.accessControlDesc),
-      widget: const AccessView(),
+      leading: const GlyphIcon(AppGlyphs.appsList),
+      title: Text(currentAppLocalizations.accessControl),
+      builder: (_) => const AccessView(),
     );
   }
 }
@@ -210,10 +210,9 @@ class _GeneralItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.settings),
-      title: Text(context.appLocalizations.general),
-      subtitle: Text(context.appLocalizations.generalDesc),
-      widget: const GeneralView(),
+      leading: const GlyphIcon(AppGlyphs.sliders),
+      title: Text(currentAppLocalizations.general),
+      builder: (_) => const GeneralView(),
     );
   }
 }
@@ -224,10 +223,9 @@ class _AdvancedConfigItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.build),
-      title: Text(context.appLocalizations.advancedConfig),
-      subtitle: Text(context.appLocalizations.advancedConfigDesc),
-      widget: const AdvancedConfigView(),
+      leading: const GlyphIcon(AppGlyphs.customize),
+      title: Text(currentAppLocalizations.advancedConfig),
+      builder: (_) => const AdvancedConfigView(),
     );
   }
 }
@@ -238,8 +236,8 @@ class _DisclaimerItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     return ListItem(
-      leading: const Icon(Symbols.gavel),
-      title: Text(context.appLocalizations.disclaimer),
+      leading: const GlyphIcon(AppGlyphs.gavel),
+      title: Text(currentAppLocalizations.disclaimer),
       onTap: () async {
         final isDisclaimerAccepted = await dialogs.showDisclaimer();
         if (!isDisclaimerAccepted) {
@@ -256,9 +254,9 @@ class _InfoItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.info),
-      title: Text(context.appLocalizations.about),
-      widget: const AboutView(),
+      leading: const GlyphIcon(AppGlyphs.info),
+      title: Text(currentAppLocalizations.about),
+      builder: (_) => const AboutView(),
     );
   }
 }
@@ -269,9 +267,9 @@ class _DeveloperItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const Icon(Symbols.developer_board),
-      title: Text(context.appLocalizations.developerMode),
-      widget: const DeveloperView(),
+      leading: const GlyphIcon(AppGlyphs.code),
+      title: Text(currentAppLocalizations.developerMode),
+      builder: (_) => const DeveloperView(),
     );
   }
 }

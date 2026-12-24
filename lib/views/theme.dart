@@ -5,7 +5,6 @@ import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/ui/scaffold/scaffold.dart';
-import 'package:fl_clash/widgets/config_item.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +20,8 @@ class ThemeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = currentAppLocalizations;
-    return BaseScaffold(
+    return PrismPageScope(
+      child: BaseScaffold(
       title: appLocalizations.theme,
       body: ListView(
         padding: EdgeInsets.only(
@@ -53,6 +53,7 @@ class ThemeView extends StatelessWidget {
           const SizedBox(height: infoSectionSpacing),
           const ThemeTextScaleItem(),
         ],
+      ),
       ),
     );
   }
@@ -314,17 +315,19 @@ class _SidebarBlurItem extends StatelessWidget {
         ),
         Padding(
           padding: context.listInsets.page(top: infoSectionContentGap),
-          child: generateGroup([
-            ConfigToggleItem(
-              title: (l) => l.backgroundBlur,
-              selector: themeSettingProvider.select(
-                (state) => state.sidebarBlur,
+          child: Consumer(
+            builder: (context, ref, _) => generateGroup([
+              ListItem.toggle(
+                title: Text(currentAppLocalizations.backgroundBlur),
+                value: ref.watch(
+                  themeSettingProvider.select((state) => state.sidebarBlur),
+                ),
+                onChanged: (value) => ref
+                    .read(themeSettingProvider.notifier)
+                    .update((state) => state.copyWith(sidebarBlur: value)),
               ),
-              onChanged: (ref, value) => ref
-                  .read(themeSettingProvider.notifier)
-                  .update((state) => state.copyWith(sidebarBlur: value)),
-            ),
-          ]),
+            ]),
+          ),
         ),
       ],
     );
@@ -348,17 +351,23 @@ class _FilledPrefixIconsItem extends StatelessWidget {
         ),
         Padding(
           padding: context.listInsets.page(top: infoSectionContentGap),
-          child: generateGroup([
-            ConfigToggleItem(
-              title: (l) => l.filledIcons,
-              selector: themeSettingProvider.select(
-                (state) => state.filledPrefixIcons,
+          child: Consumer(
+            builder: (context, ref, _) => generateGroup([
+              ListItem.toggle(
+                title: Text(currentAppLocalizations.filledIcons),
+                value: ref.watch(
+                  themeSettingProvider.select(
+                    (state) => state.filledPrefixIcons,
+                  ),
+                ),
+                onChanged: (value) => ref
+                    .read(themeSettingProvider.notifier)
+                    .update(
+                      (state) => state.copyWith(filledPrefixIcons: value),
+                    ),
               ),
-              onChanged: (ref, value) => ref
-                  .read(themeSettingProvider.notifier)
-                  .update((state) => state.copyWith(filledPrefixIcons: value)),
-            ),
-          ]),
+            ]),
+          ),
         ),
       ],
     );

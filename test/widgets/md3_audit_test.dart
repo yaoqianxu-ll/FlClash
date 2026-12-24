@@ -13,7 +13,6 @@ import 'package:fl_clash/views/developer.dart';
 import 'package:fl_clash/views/dns_queries.dart';
 import 'package:fl_clash/views/logs.dart';
 import 'package:fl_clash/views/proxies/setting.dart';
-import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -379,23 +378,6 @@ void main() {
       );
     },
   );
-
-  testWidgets('ThemeView renders M3 ConnectedButtonGroup for ThemeMode', (
-    tester,
-  ) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    globalState.container = container;
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const TestApp(child: ThemeView()),
-      ),
-    );
-
-    expect(find.byType(ConnectedButtonGroup<ThemeMode>), findsOneWidget);
-  });
 
   testWidgets(
     'ProxiesSetting uses ConnectedButtonGroup, ChoiceChips, and ExcludeSemantics when collapsed',

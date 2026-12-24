@@ -59,7 +59,9 @@ class AppUiBridge extends ConsumerWidget {
         ).withAppShapes,
         child: ScaffoldMessenger(
           // ignore: deprecated_member_use
-          child: MaterialUiCompatibilityBridge(child: child),
+          child: MaterialUiCompatibilityBridge(
+            child: Material(type: MaterialType.transparency, child: child),
+          ),
         ),
       ),
     );

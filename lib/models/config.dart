@@ -353,14 +353,19 @@ abstract class ThemeProps with _$ThemeProps {
     @Default(ThemeMode.system)
     @JsonKey(unknownEnumValue: ThemeMode.system)
     ThemeMode themeMode,
-    @Default(ColorStyle.vivid) @JsonKey(readValue: _readColorStyle) ColorStyle colorStyle,
+    @Default(ColorStyle.vivid)
+    @JsonKey(readValue: _readColorStyle, unknownEnumValue: ColorStyle.vivid)
+    ColorStyle colorStyle,
     @Default(false) bool pureBlack,
     @Default(true) bool monochromeTrayIcon,
     @Default(true) bool predictiveBack,
     @Default(false) bool sidebarBlur,
     @Default(false) bool filledPrefixIcons,
     @Default(LiquidGlassMode.none)
-    @JsonKey(readValue: _readLiquidGlass)
+    @JsonKey(
+      readValue: _readLiquidGlass,
+      unknownEnumValue: LiquidGlassMode.none,
+    )
     LiquidGlassMode liquidGlass,
     @Default(TextScale()) TextScale textScale,
     @JsonKey(name: 'systemFontFamily') String? fontFamily,

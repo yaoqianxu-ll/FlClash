@@ -111,7 +111,37 @@ Supporting ports:
   `tintedStyle`, `softStyle`, and `monochromeScheme` reused), taken from
   official's arb for en/ja/ru/zh_CN/zh_TW.
 
-### 2.4 App shell — `PrismApp`
+### 2.4 Tools page and navigation glyphs
+
+`lib/views/tools.dart` now draws with official's structure: prism
+`Scaffold(title:, body: SectionsView.builder(...))`, `generateSection(...)`,
+`List<GlyphIcon>` rows from `lib/ui/icons` (`AppGlyphs.language`, `palette`,
+`backupRestore`, `keyboard`, `lock`, `appsList`, `sliders`, `customize`,
+`gavel`, `info`, `code`) and `List<Item.open(builder:)`. Its destinations are
+this fork's (General, Theme, Advanced config, Hotkey, Access, Backup, About,
+Developer) — official's core/MITM/tailscale rows have no pages here.
+
+`NavigationItem` gained an optional `glyph`, and `lib/views/navigation.dart`
+sets official's glyph for every destination; `NavigationItemMode` gained
+official's `moreFull` so a row can open as a full page.
+
+### 2.5 Page scopes
+
+`lib/common/prism_scope.dart` (`PrismPageScope`) installs the three scopes a
+prism page reads — its `MeasureScope`, its `ViewScope` (phone or not, off the
+same 600pt viewport the rest of the app uses) and its `UiLocalizations` — so a
+ported page also builds outside `PrismApp` (in a test harness, or in a sheet).
+`lib/views/tools.dart` and `lib/views/theme.dart` wrap themselves in it.
+
+### 2.6 Prism localizations
+
+prism's dialogs, search field and text-selection menu read the abstract
+`UiLocalizations`. `lib/common/ui_localizations.dart` implements it from this
+app's own translations (`AppUiLocalizations`), and its delegate is registered in
+`application.dart` beside `AppLocalizations.delegate`. Without it, opening a
+prism sheet over a kit row throws `No UiLocalizations found`.
+
+### 2.7 App shell — `PrismApp`
 
 `lib/application.dart` now builds official's `PrismApp` (theme, dark theme,
 `textScale` with `minTextScale`/`maxTextScale`, `liquidGlass`, `emojiFont`
@@ -185,7 +215,26 @@ like this fork's 0.8.98 UI, not 0.9.7's.
 in one view), the dashboard widget registry (`dashboardWidgets` /
 `dashboardSlots` settings), Tailscale/overlay pages as official draws them.
 
-### 4.5 Navigation shell not yet prism
+### 4.5 Kit files not taken
+
+`lib/ui/` was copied whole and then three pieces were dropped: `percent_ring.dart`,
+`qr_code.dart`, `qr_matrix.dart` (plus `setting_text_card.dart`). This app does
+not render a usage ring, a QR share sheet or a setting summary card anywhere yet,
+and the repo's `test/lint/dead_file_test.dart` gate fails any file under `lib/`
+that nothing outside it references. They are one `git show` away from official
+when the screens that use them arrive.
+
+### 4.6 `lib/widgets/config_item.dart` is not prism
+
+Official's `ConfigToggleItem` is a prism row. This fork's is a `material_ui`
+`ListItem`. Parsing would change the settings screens that use it, so the theme
+page builds its two switches (sidebar blur, filled prefix icons) with
+`List<ListItem.toggle>` directly. The fork's `widgets/**` kit keeps its own
+`Info`/`InfoHeader`/`List<Item`/`AppShape` names, which is why the ported theme
+files import the kit selectively (`hide AppShape, AppCorner, BuildContextExtension,
+ColorExtension, NumExt, IconButtonData`).
+
+### 4.7 Navigation shell not yet prism
 
 `lib/pages/home.dart` and the sidebar/navigation rail in
 `lib/manager/app_manager.dart` are still the fork's (Material icons,
@@ -202,8 +251,38 @@ official's shell also sizes the pages for `ViewScope`/`appBarInset`.
 - `flutter analyze` — **0 errors, 0 warnings**, 1 pre-existing info
   (`lib/l10n/l10n.dart` imports `flutter/material.dart`; that is how the
   existing l10n generator emits the file).
+- `flutter test`: 2,546 tests pass. Three fail and they also fail at the
+  checkpoint commit that introduced the port: `test/widgets/list_test.dart`
+  ("iOS list items use the themed page route" expects `CommonRoute`, gets
+  `_OpenContainerRoute`), and two in
+  `test/views/application_setting_test.dart` ("shows TV mode only when the
+  device is not a television", "general page keeps every relocated setting").
+  They were not re-checked against the pre-port commit, so whether they are
+  pre-existing or fallout from the port is unresolved — listed here rather
+  than claimed fixed. `test/lint/dead_file_test.dart` is clean again (the
+  unused kit files are gone, §4.5).
+- The theme suite was rewritten for the new page
+  (`test/views/theme_test.dart`: system default, light/dark choices, pure black,
+  color style, text scale — 5/5). `test/views/theme_test.dart` wraps its view in
+  prism's `MeasureScope` + `ViewScope` + `AppUiLocalizations` itself, because
+  `test/helpers/test_app.dart` stayed as it was: pushing those scopes into the
+  shared harness changed the widget tree of every test and broke unrelated
+  suites (~400 failures), so the scopes are opt-in per test file.
 - iOS build: `dart setup.dart ios --no-codesign
   --ios-bundle-id=5bca989715b43f9e.1` → see §6.
+
+## 6. iOS build
+
+```
+export PATH=/opt/homebrew/opt/rustup/bin:$PATH
+dart setup.dart ios --no-codesign --ios-bundle-id=5bca989715b43f9e.1
+```
+
+→ `Xcode build done. 57.4s`, `✓ Built build/ios/iphoneos/Runner.app (233.7MB)`,
+`No-sign IPA: dist/FlClash-0.9.15-ios-arm64-unsigned.ipa`. Run twice: once on
+the ported foundation, once on this final state. The bundle id
+`5bca989715b43f9e.1` and every `ios/`, `core/`, `plugins/setup` file are
+unchanged.
 
 ---
 

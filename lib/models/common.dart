@@ -7,6 +7,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:prism_ui/icons/glyph.dart' show Glyph;
 
 import 'clash_config.dart';
 
@@ -18,6 +19,7 @@ part 'generated/common.g.dart';
 abstract class NavigationItem with _$NavigationItem {
   const factory NavigationItem({
     required Icon icon,
+    Glyph? glyph,
     required PageLabel label,
     required WidgetBuilder builder,
     @Default(true) bool keep,

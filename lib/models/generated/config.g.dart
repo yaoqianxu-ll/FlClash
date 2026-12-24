@@ -461,6 +461,7 @@ _ThemeProps _$ThemePropsFromJson(Map<String, dynamic> json) => _ThemeProps(
       $enumDecodeNullable(
         _$ColorStyleEnumMap,
         _readColorStyle(json, 'colorStyle'),
+        unknownValue: ColorStyle.vivid,
       ) ??
       ColorStyle.vivid,
   pureBlack: json['pureBlack'] as bool? ?? false,
@@ -472,6 +473,7 @@ _ThemeProps _$ThemePropsFromJson(Map<String, dynamic> json) => _ThemeProps(
       $enumDecodeNullable(
         _$LiquidGlassModeEnumMap,
         _readLiquidGlass(json, 'liquidGlass'),
+        unknownValue: LiquidGlassMode.none,
       ) ??
       LiquidGlassMode.none,
   textScale: json['textScale'] == null
