@@ -9,12 +9,13 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/logs.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/widgets/widgets.dart' hide ProfileIdProvider;
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 void main() {
   testWidgets('back layers are consumed from inner to outer', (tester) async {
@@ -284,14 +285,14 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byIcon(Symbols.search));
+    await tester.tap(find.byTooltip('Search'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(prism.TextField), findsOneWidget);
 
     isActive.value = false;
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(prism.TextField), findsNothing);
   });
 
   testWidgets('inactive page scope exits dashboard edit layer', (tester) async {
@@ -327,11 +328,11 @@ void main() {
     expect(find.byKey(const ValueKey('save-icon')), findsOneWidget);
 
     final grid = tester.state<SuperGridState>(find.byType(SuperGrid));
-    final card = tester.widget<OutlinedButton>(
+    final card = tester.widget<CardPressOverride>(
       find
           .descendant(
             of: find.byType(SuperGrid),
-            matching: find.byType(OutlinedButton),
+            matching: find.byType(CardPressOverride),
           )
           .first,
     );
@@ -403,7 +404,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('save-icon')), findsOneWidget);
 
-    tester.widget<IconButton>(find.byKey(const ValueKey(true))).onPressed!();
+    tester
+        .widget<prism.IconButton>(find.byKey(const ValueKey('save-icon')))
+        .onPressed!();
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -497,11 +500,11 @@ void main() {
     expect(find.byKey(const ValueKey('save-icon')), findsOneWidget);
 
     final grid = tester.state<SuperGridState>(find.byType(SuperGrid));
-    final card = tester.widget<OutlinedButton>(
+    final card = tester.widget<CardPressOverride>(
       find
           .descendant(
             of: find.byType(SuperGrid),
-            matching: find.byType(OutlinedButton),
+            matching: find.byType(CardPressOverride),
           )
           .first,
     );

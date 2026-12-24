@@ -26,6 +26,7 @@ import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/scroll.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 class LogListController extends ValueNotifier<LogsState> {
@@ -214,7 +215,9 @@ class _LogsViewState extends ConsumerState<LogsView> {
       builder: (context, state, _) {
         final autoScrollToEnd = state.autoScrollToEnd;
         return PrismPageScope(
-          child: Scaffold(
+          child: prism.PageActivityScope(
+            isActive: PageActivityScope.isActiveOf(context),
+            child: Scaffold(
             title: appLocalizations.logs,
             searchState: AppBarSearchState(
               onSearch: _listController.search,
@@ -263,6 +266,7 @@ class _LogsViewState extends ConsumerState<LogsView> {
               ),
             ],
             body: _buildBody(context, state),
+          ),
           ),
         );
       },

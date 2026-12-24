@@ -212,9 +212,11 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final spacing = 14.mAp;
     return Builder(
       builder: (context) => SingleChildScrollView(
-        padding: context.listInsets.page(
-          top: context.contentTopPadding,
-          bottom: 16 + context.bottomInset + _startButtonRoom,
+        padding: EdgeInsets.fromLTRB(
+          16,
+          context.contentTopPadding,
+          16,
+          16 + context.bottomInset + _startButtonRoom,
         ),
         child: Align(
           alignment: Alignment.topCenter,

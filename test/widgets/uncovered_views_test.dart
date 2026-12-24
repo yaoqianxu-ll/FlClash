@@ -4,11 +4,11 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/profile_id.dart';
 import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/config/scripts.dart';
 import 'package:fl_clash/views/profiles/overwrite/standard.dart';
 import 'package:fl_clash/views/proxies/setting.dart';
-import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/loading.dart';
 import 'package:fl_clash/widgets/input.dart';
 import 'package:fl_clash/widgets/pop_scope.dart';
@@ -213,7 +213,7 @@ void main() {
         .start(scripts[1].updatingKey);
     await tester.pump();
 
-    expect(find.byType(CommonCircleLoading), findsWidgets);
+    expect(find.byKey(const ValueKey('loading')), findsOneWidget);
 
     container
         .read(updatingKeysProvider.notifier)

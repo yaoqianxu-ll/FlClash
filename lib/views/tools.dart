@@ -142,6 +142,7 @@ class _ThemeItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.palette),
       title: Text(currentAppLocalizations.theme),
+      subtitle: Text(currentAppLocalizations.themeDesc),
       builder: (_) => const ThemeView(),
     );
   }
@@ -155,6 +156,7 @@ class _BackupItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.backupRestore),
       title: Text(currentAppLocalizations.backupAndRestore),
+      subtitle: Text(currentAppLocalizations.backupAndRestoreDesc),
       builder: (_) => const BackupAndRestore(),
     );
   }
@@ -168,6 +170,7 @@ class _HotkeyItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.keyboard),
       title: Text(currentAppLocalizations.hotkeyManagement),
+      subtitle: Text(currentAppLocalizations.hotkeyManagementDesc),
       builder: (_) => const HotKeyView(),
     );
   }
@@ -181,6 +184,7 @@ class _LoopbackItem extends StatelessWidget {
     return ListItem(
       leading: const GlyphIcon(AppGlyphs.lock),
       title: Text(currentAppLocalizations.loopback),
+      subtitle: Text(currentAppLocalizations.loopbackDesc),
       onTap: () {
         windows?.runas(
           '"${join(dirname(Platform.resolvedExecutable), "EnableLoopback.exe")}"',
@@ -199,6 +203,7 @@ class _AccessItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.appsList),
       title: Text(currentAppLocalizations.accessControl),
+      subtitle: Text(currentAppLocalizations.accessControlDesc),
       builder: (_) => const AccessView(),
     );
   }
@@ -212,6 +217,7 @@ class _GeneralItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.sliders),
       title: Text(currentAppLocalizations.general),
+      subtitle: Text(currentAppLocalizations.generalDesc),
       builder: (_) => const GeneralView(),
     );
   }
@@ -225,6 +231,7 @@ class _AdvancedConfigItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.customize),
       title: Text(currentAppLocalizations.advancedConfig),
+      subtitle: Text(currentAppLocalizations.advancedConfigDesc),
       builder: (_) => const AdvancedConfigView(),
     );
   }

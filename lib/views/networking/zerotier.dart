@@ -57,7 +57,7 @@ List<Widget> buildZeroTierChildren({
         if (status.authUrl.isNotEmpty)
           OverlayNetworkLoginItem(url: status.authUrl),
         ListItem(
-          leading: const GlyphIcon(AppGlyphs.nodeGroup),
+          leading: const GlyphIcon(AppGlyphs.connections),
           title: Text(networkTitle),
           subtitle: status.networkName.isEmpty || details.networkId.isEmpty
               ? null
@@ -196,7 +196,7 @@ class _ZeroTierPeerItem extends StatelessWidget {
           ? Text(
               '${peer.latencyMs} ms',
               style: AppTextStyle.subheadline.of(context).copyWith(
-                color: color,
+                color: getDelayColor(peer.latencyMs),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             )

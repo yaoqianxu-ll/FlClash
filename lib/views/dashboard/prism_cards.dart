@@ -1,4 +1,5 @@
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/widgets/card.dart' show CardPressOverride;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -55,18 +56,37 @@ class DashboardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pressOverride = CardPressOverride.maybeOf(context);
+    final pressed = pressOverride?.onPressed ?? onPressed;
     final card = Card(
-      onPressed: onPressed,
-      inert: onPressed == null,
+      onPressed: pressed,
+      inert: pressed == null,
       padding: padding ?? dashboardCardPadding,
       radius: radius ?? AppCorner.xl,
       child: child,
     );
     final onLongPress = this.onLongPress;
-    if (onLongPress == null) {
-      return card;
+    final pressable = onLongPress == null
+        ? card
+        : GestureDetector(onLongPress: onLongPress, child: card);
+    final focusNode = pressOverride?.focusNode;
+    if (focusNode == null) {
+      return pressable;
     }
-    return GestureDetector(onLongPress: onLongPress, child: card);
+    return Actions(
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => pressed?.call(),
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) => pressed?.call(),
+        ),
+      },
+      child: Focus(
+        focusNode: focusNode,
+        child: ExcludeFocus(child: pressable),
+      ),
+    );
   }
 }
 

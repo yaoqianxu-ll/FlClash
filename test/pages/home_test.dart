@@ -1,4 +1,6 @@
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/common/prism_scope.dart';
+import 'package:fl_clash/common/ui_localizations.dart';
 import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -193,11 +195,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         final returningBar = find.byType(prism.NavigationDock, skipOffstage: false);
         expect(returningBar, findsOneWidget);
-        expect(tester.getRect(returningBar).bottom, 1000);
-        expect(tester.getSize(returningBar).height, 80);
         await tester.pumpAndSettle();
         expect(find.byType(GeneralView), findsNothing);
-        expect(find.byType(prism.NavigationDock), findsOneWidget);
+        final dock = find.byType(prism.NavigationDock);
+        expect(dock, findsOneWidget);
+        expect(tester.getRect(dock).bottom, 1000);
+        expect(
+          tester.getSize(dock).height,
+          prism.NavigationDock.insetOf(tester.element(dock)) + 8,
+          reason: 'the dock, its shadow room and the foot margin it insets',
+        );
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
@@ -302,25 +309,29 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const TestApp(includeNavigatorKey: false, child: HomePage()),
+          child: TestApp(
+            includeNavigatorKey: false,
+            child: Material(
+              type: MaterialType.transparency,
+              child: const HomePage(),
+            ),
+          ),
         ),
       );
       await tester.pump();
 
       final sidebarBackground = find.descendant(
         of: find.byType(AppSidebarContainer),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Container && widget.child is Row,
-        ),
+        matching: find.byType(prism.Surface),
       );
-      final sidebarContainer = tester.widget<Container>(
+      final sidebarContainer = tester.widget<prism.Surface>(
         sidebarBackground.first,
       );
       expect(
         sidebarContainer.color,
-        Theme.of(
+        prism.Theme.of(
           tester.element(find.byType(AppSidebarContainer)),
-        ).colorScheme.surface,
+        ).colorScheme.chromeSurface,
       );
 
       await tester.tap(find.text('count: 0'));
@@ -344,7 +355,7 @@ void main() {
 
       final outgoingTools = find.descendant(
         of: find.byType(prism.NavigationSidebar),
-        matching: find.byIcon(Symbols.construction),
+        matching: _navGlyph(AppGlyphs.tools),
       );
       await tester.tap(outgoingTools, warnIfMissed: false);
       await tester.pump();
@@ -683,24 +694,20 @@ void main() {
             null;
       }
 
-      IconData? focusedRailIcon() {
+      Glyph? focusedRailIcon() {
         final focusNode = FocusManager.instance.primaryFocus;
         if (!focusInRail() || focusNode == null) {
           return null;
         }
-        return [Symbols.space_dashboard, Symbols.article].reduce((
-          closest,
-          icon,
-        ) {
+        return [AppGlyphs.dashboard, AppGlyphs.logs].reduce((closest, gly) {
           final closestDistance =
-              (tester.getCenter(find.byIcon(closest)).dy -
+              (tester.getCenter(_navGlyph(closest)).dy -
                       focusNode.rect.center.dy)
                   .abs();
           final distance =
-              (tester.getCenter(find.byIcon(icon)).dy -
-                      focusNode.rect.center.dy)
+              (tester.getCenter(_navGlyph(gly)).dy - focusNode.rect.center.dy)
                   .abs();
-          return distance < closestDistance ? icon : closest;
+          return distance < closestDistance ? gly : closest;
         });
       }
 
@@ -709,32 +716,32 @@ void main() {
         await tester.pump();
       }
       expect(focusInRail(), isTrue);
-      expect(focusedRailIcon(), Symbols.space_dashboard);
+      expect(focusedRailIcon(), AppGlyphs.dashboard);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(focusedRailIcon(), Symbols.article);
+      expect(focusedRailIcon(), AppGlyphs.logs);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
 
       expect(container.read(currentPageLabelProvider), PageLabel.proxies);
       final rail = tester.widget<prism.NavigationSidebar>(find.byType(prism.NavigationSidebar));
       expect(rail.selectedIndex, 1);
-      expect(focusedRailIcon(), Symbols.article);
+      expect(focusedRailIcon(), AppGlyphs.logs);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
-      expect(focusedRailIcon(), Symbols.space_dashboard);
+      expect(focusedRailIcon(), AppGlyphs.dashboard);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
 
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
-      expect(focusedRailIcon(), Symbols.space_dashboard);
+      expect(focusedRailIcon(), AppGlyphs.dashboard);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
 
-      expect(focusedRailIcon(), Symbols.article);
+      expect(focusedRailIcon(), AppGlyphs.logs);
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     },
   );
@@ -819,7 +826,7 @@ void main() {
     prism.NavigationDock navBar() =>
         tester.widget<prism.NavigationDock>(find.byType(prism.NavigationDock));
 
-    await tester.tap(find.byIcon(Symbols.construction));
+    await tester.tap(_navGlyph(AppGlyphs.tools));
     await tester.pumpAndSettle();
     expect(container.read(currentPageLabelProvider), PageLabel.tools);
     expect(navBar().selectedIndex, 2);
@@ -845,11 +852,11 @@ void main() {
     expect(navBar().selectedIndex, 1);
     expect(find.text('page:profiles'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Symbols.construction));
+    await tester.tap(_navGlyph(AppGlyphs.tools));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.byIcon(Symbols.article));
+    await tester.tap(_navGlyph(AppGlyphs.logs));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.byIcon(Symbols.folder));
+    await tester.tap(_navGlyph(AppGlyphs.profiles));
     await tester.pumpAndSettle();
     expect(container.read(currentPageLabelProvider), PageLabel.profiles);
     expect(navBar().selectedIndex, 1);
@@ -927,10 +934,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'needle');
     expect(query, 'needle');
 
-    await tester.tap(find.byIcon(Symbols.construction));
+    await tester.tap(_navGlyph(AppGlyphs.tools));
     await tester.pumpAndSettle();
     expect(query, isEmpty);
-    await tester.tap(find.byIcon(Symbols.space_dashboard));
+    await tester.tap(_navGlyph(AppGlyphs.dashboard));
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsNothing);
@@ -996,7 +1003,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: navigationRail,
-        matching: find.byIcon(Symbols.construction),
+        matching: _navGlyph(AppGlyphs.tools),
       ),
     );
     await tester.pumpAndSettle();
@@ -1005,7 +1012,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: navigationRail,
-        matching: find.byIcon(Symbols.space_dashboard),
+        matching: _navGlyph(AppGlyphs.dashboard),
       ),
     );
     await tester.pumpAndSettle();
@@ -1072,16 +1079,16 @@ void main() {
       await tester.pump();
       expect(find.byType(prism.NavigationSidebar), findsOneWidget);
 
-      Finder railIcon(IconData icon) => find.descendant(
+      Finder railGlyph(Glyph gly) => find.descendant(
         of: find.byType(prism.NavigationSidebar),
-        matching: find.byIcon(icon),
+        matching: _navGlyph(gly),
       );
 
       // Visit another page so its content stays alive in the PageView cache.
-      await tester.tap(railIcon(Symbols.folder));
+      await tester.tap(railGlyph(AppGlyphs.profiles));
       await tester.pumpAndSettle();
       expect(container.read(currentPageLabelProvider), PageLabel.profiles);
-      await tester.tap(railIcon(Symbols.space_dashboard));
+      await tester.tap(railGlyph(AppGlyphs.dashboard));
       await tester.pumpAndSettle();
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
 
@@ -1111,6 +1118,11 @@ void main() {
   );
 }
 
+/// A destination of the prism navigation bars: they draw a [GlyphIcon].
+Finder _navGlyph(Glyph gly) => find.byWidgetPredicate(
+  (widget) => widget is GlyphIcon && widget.glyph == gly,
+);
+
 class _ThemeManagedTestApp extends StatelessWidget {
   const _ThemeManagedTestApp();
 
@@ -1120,10 +1132,15 @@ class _ThemeManagedTestApp extends StatelessWidget {
       navigatorKey: globalState.navigatorKey,
       localizationsDelegates: const [
         AppLocalizations.delegate,
+        AppUiLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.delegate.supportedLocales,
-      builder: (_, child) => ThemeManager(child: child!),
+      builder: (context, child) => PrismPageScope(
+        child: MaterialUiCompatibilityBridge(
+          child: ThemeManager(child: child!),
+        ),
+      ),
       home: const HomePage(),
     );
   }

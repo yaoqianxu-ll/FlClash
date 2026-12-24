@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/color.dart';
 import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/manager/status_manager.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -25,6 +26,8 @@ import 'package:fl_clash/views/proxies/providers.dart';
 import 'package:fl_clash/views/proxies/tab.dart';
 import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/views/views.dart';
+import 'package:fl_clash/ui/icons/icons.dart'
+    show AppGlyphs, Glyph, GlyphIcon;
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:fl_clash/widgets/list.dart';
 import 'package:fl_clash/widgets/paged_sheet.dart';
@@ -36,21 +39,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_database_providers.dart';
 import '../helpers/test_profiles.dart';
 
-Finder _portField(String label) =>
-    find.ancestor(of: find.text(label), matching: find.byType(TextFormField));
+Finder _portField(String label) => find.byWidgetPredicate(
+  (widget) => widget is prism.TextField && widget.decoration?.hintText == label,
+);
 
-Finder _actionButton(String label) {
-  return find.descendant(
-    of: find.byType(FilledButton),
-    matching: find.widgetWithText(FilledButton, label),
-  );
-}
+Finder _tonalAction(String label) => find.byWidgetPredicate(
+  (widget) => widget is prism.TonalButton && widget.label == label,
+);
+
+Finder _glyph(Glyph gly) =>
+    find.byWidgetPredicate((widget) => widget is GlyphIcon && widget.glyph == gly);
+
+Finder _actionButton(String label) => _tonalAction(label);
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
@@ -308,14 +315,20 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: TestApp(child: entry.value),
+          child: entry.key == 'networking'
+              // A prism page reports failures through the status manager above it.
+              ? TestApp(
+                  homeBuilder: (child) => StatusManager(child: child),
+                  child: entry.value,
+                )
+              : TestApp(child: entry.value),
         ),
       );
       await tester.pump();
       if (entry.key == 'networking') {
         expect(networkingCoreHandler, isNotNull);
         await tester.pumpAndSettle();
-        expect(find.byType(flutter.ExpansionTile), findsNWidgets(2));
+        expect(_glyph(AppGlyphs.chevronForward), findsNWidgets(2));
         expect(find.byType(SvgPicture), findsNWidgets(2));
         expect(
           find.byKey(const ValueKey('networking-tailscale-icon')),
@@ -343,14 +356,7 @@ void main() {
         await tester.tap(find.byTooltip('Expand'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        expect(
-          tester
-              .widgetList<flutter.ExpansionTile>(
-                find.byType(flutter.ExpansionTile),
-              )
-              .every((tile) => tile.initiallyExpanded),
-          isTrue,
-        );
+        expect(_glyph(AppGlyphs.chevronDown), findsNWidgets(2));
         expect(find.byTooltip('Collapse'), findsOneWidget);
         expect(networkingRequests, hasLength(1));
         expect(networkingRequests.single.targets, hasLength(2));
@@ -363,26 +369,19 @@ void main() {
         await tester.tap(find.byTooltip('Collapse'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        expect(
-          tester
-              .widgetList<flutter.ExpansionTile>(
-                find.byType(flutter.ExpansionTile),
-              )
-              .every((tile) => !tile.initiallyExpanded),
-          isTrue,
-        );
+        expect(_glyph(AppGlyphs.chevronForward), findsNWidgets(2));
         expect(find.byTooltip('Expand'), findsOneWidget);
         networkingRequests.clear();
         await tester.tap(find.text('tailnet'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        expect(_actionButton('Initialize'), findsOneWidget);
+        expect(_tonalAction('Initialize'), findsOneWidget);
         expect(find.text('Network'), findsNothing);
         expect(find.text('device'), findsNothing);
         verifyNever(
           () => networkingCoreHandler!.activateOverlayNetwork(any(), any()),
         );
-        await tester.tap(_actionButton('Initialize'));
+        await tester.tap(_tonalAction('Initialize'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         verify(
@@ -405,15 +404,15 @@ void main() {
           find.descendant(
             of: find.ancestor(
               of: find.text('local-device'),
-              matching: find.byType(DecorationListItem),
+              matching: find.byType(prism.ListRow),
             ),
             matching: find.text('Local'),
           ),
           findsOneWidget,
         );
-        expect(find.byIcon(Symbols.desktop_windows), findsOneWidget);
-        expect(find.byIcon(Symbols.bolt), findsOneWidget);
-        await tester.tap(find.byIcon(Symbols.bolt));
+        expect(_glyph(AppGlyphs.computer), findsNWidgets(2));
+        expect(_glyph(AppGlyphs.bolt), findsOneWidget);
+        await tester.tap(_glyph(AppGlyphs.bolt));
         await tester.pumpAndSettle();
         expect(find.text('23 ms'), findsOneWidget);
         verify(
@@ -505,8 +504,8 @@ void main() {
         expect(find.text('Local'), findsOneWidget);
         expect(find.text('abcdef1234'), findsOneWidget);
         expect(find.text('10.0.0.2/24'), findsOneWidget);
-        expect(find.byIcon(Symbols.device_hub), findsOneWidget);
-        expect(find.byIcon(Symbols.public), findsOneWidget);
+        expect(_glyph(AppGlyphs.nodeGroup), findsOneWidget);
+        expect(_glyph(AppGlyphs.layers), findsOneWidget);
         expect(find.text('leaf · 1.14.2 · Direct'), findsOneWidget);
         expect(find.text('planet'), findsOneWidget);
         expect(find.text('Relayed'), findsNothing);
@@ -669,10 +668,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       if (entry.key == 'General') {
-        expect(
-          find.text('General settings for the app and core'),
-          findsOneWidget,
-        );
+        expect(_glyph(AppGlyphs.sliders), findsOneWidget);
       }
       await tester.tap(target);
       await tester.pumpAndSettle();
@@ -750,13 +746,13 @@ void main() {
     await tester.tap(find.text('Port').first);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Expand'));
+    await tester.tap(find.text('Expand'));
     await tester.pumpAndSettle();
 
     await tester.enterText(_portField('SOCKS port'), '');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Collapse'));
+    await tester.tap(find.text('Collapse'));
     await tester.pumpAndSettle();
     expect(_portField('SOCKS port'), findsNothing);
 

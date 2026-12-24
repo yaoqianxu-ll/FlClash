@@ -59,7 +59,7 @@ List<Widget> buildEasyTierChildren({
         ?statusErrorItem,
         ?activationItem,
         ListItem(
-          leading: const GlyphIcon(AppGlyphs.nodeGroup),
+          leading: const GlyphIcon(AppGlyphs.connections),
           title: Text(networkTitle),
           onTap: networkItems.isEmpty
               ? null

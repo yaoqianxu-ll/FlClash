@@ -310,6 +310,7 @@ class _SidebarPane extends StatelessWidget {
                   ? UiLocalizations.of(context).showLess
                   : UiLocalizations.of(context).showMore,
               tooltipIsLabel: true,
+              focusable: false,
               onTap: onToggle,
               child: SizedBox(
                 width: itemWidth,
@@ -377,6 +378,7 @@ class _SidebarButton extends StatelessWidget {
     required this.child,
     this.selected,
     this.tooltipIsLabel = false,
+    this.focusable = true,
   });
 
   final _SidebarColors colors;
@@ -385,6 +387,7 @@ class _SidebarButton extends StatelessWidget {
   final bool? selected;
   final String tooltip;
   final bool tooltipIsLabel;
+  final bool focusable;
   final VoidCallback onTap;
   final Widget child;
 
@@ -403,6 +406,7 @@ class _SidebarButton extends StatelessWidget {
           shape: _itemShape,
           child: PressRegion(
             onTap: onTap,
+            canRequestFocus: focusable,
             shape: _itemShape,
             fill: selected == true ? colors.selectedFill : null,
             overlay: colors.overlay,
