@@ -97,10 +97,11 @@ class ConfigOptionsItem<T> extends _ConfigItem<T> {
     AppLocalizations appLocalizations,
     T value,
   ) {
+    final subtitle = this.subtitle;
     return ListItem<T>.options(
       leading: leading,
       title: Text(title(appLocalizations)),
-      subtitle: Text(subtitle?.call(appLocalizations) ?? textBuilder(value)),
+      subtitle: subtitle == null ? null : Text(subtitle(appLocalizations)),
       options: options,
       value: value,
       textBuilder: textBuilder,
@@ -264,7 +265,6 @@ class ConfigOverrideToggleItem extends _ConfigItem<bool?> {
     return ListItem<ConfigOverride>.options(
       leading: leading,
       title: Text(title(appLocalizations)),
-      subtitle: Text(textBuilder(current)),
       options: ConfigOverride.values,
       value: current,
       textBuilder: textBuilder,

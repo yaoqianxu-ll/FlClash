@@ -102,18 +102,23 @@ class _TrafficDetailsState extends ConsumerState<TrafficDetails>
           if (_snapshot.data case final nodes?)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final direction in _TrafficDirection.values)
-                    _DirectionFigure(
-                      direction: direction,
-                      total: nodes
-                          .where((node) => _showDirect || node.name != 'DIRECT')
-                          .fold(0, (sum, node) => sum + direction.value(node)),
-                      selected: direction == _direction,
-                    ),
-                ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final direction in _TrafficDirection.values)
+                      _DirectionFigure(
+                        direction: direction,
+                        total: nodes
+                            .where(
+                              (node) => _showDirect || node.name != 'DIRECT',
+                            )
+                            .fold(0, (sum, node) => sum + direction.value(node)),
+                        selected: direction == _direction,
+                      ),
+                  ],
+                ),
               ),
             ),
           const SizedBox(height: 16),

@@ -1,6 +1,8 @@
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 typedef FocusEntryBuilder =
     Widget Function(
@@ -237,27 +239,82 @@ bool focusIsInNavigation() {
     return false;
   }
   return focusContext.findAncestorWidgetOfExactType<NavigationBar>() != null ||
-      focusContext.findAncestorWidgetOfExactType<NavigationRail>() != null;
+      focusContext.findAncestorWidgetOfExactType<NavigationRail>() != null ||
+      focusContext.findAncestorWidgetOfExactType<prism.NavigationBar>() !=
+          null ||
+      focusContext.findAncestorWidgetOfExactType<prism.NavigationDock>() !=
+          null ||
+      focusContext.findAncestorWidgetOfExactType<prism.NavigationSidebar>() !=
+          null;
 }
 
-bool focusNavigationDestination(BuildContext context, PageLabel label) {
-  FocusNode? target;
+/// Whether [widget] is one of the bars that carry the destinations.
+bool _isNavigationBar(Widget widget) =>
+    widget is prism.NavigationBar ||
+    widget is prism.NavigationDock ||
+    widget is prism.NavigationSidebar;
+
+/// The first focusable node inside [root], for a destination that draws its
+/// own press region rather than taking a [NavDestinationAnchor].
+FocusNode? _firstFocusableIn(Element root) {
+  FocusNode? found;
   void visit(Element element) {
-    if (target != null) {
+    if (found != null) {
       return;
     }
-    final widget = element.widget;
-    if (widget is NavDestinationAnchor && widget.label == label) {
-      final node = Focus.maybeOf(element);
-      if (node != null && node.canRequestFocus) {
-        target = node;
+    if (element.widget is Focus) {
+      element.visitChildren((child) {
+        final node = Focus.maybeOf(child);
+        if (node != null && node.canRequestFocus) {
+          found ??= node;
+        }
+      });
+      if (found != null) {
         return;
       }
     }
     element.visitChildren(visit);
   }
 
-  context.visitChildElements(visit);
+  root.visitChildren(visit);
+  return found;
+}
+
+bool focusNavigationDestination(BuildContext context, PageLabel label) {
+  FocusNode? target;
+  void consider(Element element) {
+    final node = Focus.maybeOf(element);
+    if (node != null && node.canRequestFocus) {
+      target = node;
+    }
+  }
+
+  void visit(Element element, bool inNavigation) {
+    if (target != null) {
+      return;
+    }
+    final widget = element.widget;
+    final navigation =
+        inNavigation ||
+        widget is NavDestinationAnchor ||
+        _isNavigationBar(widget);
+    if (navigation) {
+      if (widget is NavDestinationAnchor && widget.label == label) {
+        consider(element);
+      } else if (widget is Semantics &&
+          widget.properties.label == label.label) {
+        consider(element);
+      } else if (widget.key == ValueKey<String>(label.label)) {
+        target = _firstFocusableIn(element);
+      }
+      if (target != null) {
+        return;
+      }
+    }
+    element.visitChildren((child) => visit(child, navigation));
+  }
+
+  context.visitChildElements((child) => visit(child, false));
   target?.requestFocus();
   return target != null;
 }

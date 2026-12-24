@@ -78,13 +78,13 @@ class _AppUiLocalizationsDelegate
   const _AppUiLocalizationsDelegate();
 
   @override
-  bool isSupported(Locale locale) => AppLocalizations.delegate.isSupported(locale);
+  bool isSupported(Locale locale) =>
+      AppLocalizations.delegate.isSupported(locale);
 
   @override
-  Future<UiLocalizations> load(Locale locale) async {
-    final l10n = await AppLocalizations.delegate.load(locale);
-    return AppUiLocalizations(l10n);
-  }
+  Future<UiLocalizations> load(Locale locale) => AppLocalizations.delegate
+      .load(locale)
+      .then((l10n) => AppUiLocalizations(l10n));
 
   @override
   bool shouldReload(_AppUiLocalizationsDelegate old) => false;

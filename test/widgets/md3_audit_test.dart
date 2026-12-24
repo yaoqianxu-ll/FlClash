@@ -6,6 +6,7 @@ import 'package:fl_clash/features/overwrite/rule.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart' as ui;
 import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/views/connection/requests.dart';
 import 'package:fl_clash/views/dashboard/widgets/start_button.dart';
@@ -18,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -205,7 +207,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(DecorationListItem), findsWidgets);
+    expect(find.byType(prism.DecorationListItem), findsWidgets);
   });
 
   testWidgets(
@@ -219,8 +221,7 @@ void main() {
               builder: (_) => SingleChildScrollView(
                 child: Column(
                   children: [
-                    generateSectionV3(
-                      isFirst: true,
+                    prism.generateSection(
                       items: networkOptionsItems(
                         isDesktop: false,
                         isMacOS: false,
@@ -238,16 +239,19 @@ void main() {
         ),
       );
 
-      final lastCard = tester.widget<CommonCard>(
+      final lastCard = tester.widget<prism.Card>(
         find.descendant(
           of: find.byType(RouteModeItem),
-          matching: find.byType(CommonCard),
+          matching: find.byType(prism.Card),
         ),
       );
       expect(
         lastCard.shape,
-        AppShape.of(
-          AppRadius.vertical(top: AppCorner.xs, bottom: AppCorner.md),
+        prism.AppShape.of(
+          prism.AppRadius.vertical(
+            top: prism.AppCorner.none,
+            bottom: prism.AppCorner.listGroup,
+          ),
         ),
       );
     },
@@ -427,7 +431,10 @@ void main() {
   testWidgets(
     'LogsView, DnsQueriesView, and RequestsView expose FAB tooltips',
     (tester) async {
-      Future<void> verifyView(Widget view) async {
+      Future<void> verifyView(
+        Widget view,
+        List<String?> Function() tooltips,
+      ) async {
         final container = ProviderContainer();
         addTearDown(container.dispose);
         globalState.container = container;
@@ -439,18 +446,47 @@ void main() {
           ),
         );
 
-        final fabFinder = find.byType(FloatingActionButton);
-        expect(fabFinder, findsOneWidget);
-        final fab = tester.widget<FloatingActionButton>(fabFinder);
-        expect(fab.tooltip, isNotNull);
-        expect(fab.tooltip, isNotEmpty);
+        final values = tooltips();
+        expect(values, isNotEmpty);
+        for (final tooltip in values) {
+          expect(tooltip, isNotNull);
+          expect(tooltip, isNotEmpty);
+        }
 
         await tester.pumpWidget(const SizedBox.shrink());
       }
 
-      await verifyView(const LogsView());
-      await verifyView(const DnsQueriesView());
-      await verifyView(const RequestsView());
+      await verifyView(
+        const LogsView(),
+        () => tester
+            .widget<ui.Scaffold>(find.byType(ui.Scaffold))
+            .iconActions
+            .map((action) => action.tooltip)
+            .toList(),
+      );
+      await verifyView(
+        const DnsQueriesView(),
+        () => [
+          tester
+              .widget<FloatingActionButton>(find.byType(FloatingActionButton))
+              .tooltip,
+        ],
+      );
+      await verifyView(const RequestsView(), () {
+        final scaffold = tester.widget<ui.Scaffold>(
+          find.byType(ui.Scaffold),
+        );
+        return [
+          scaffold.primaryAction?.tooltip,
+          for (final action in tester.widgetList<IconButton>(
+            find.descendant(
+              of: find.byType(ui.Scaffold),
+              matching: find.byType(IconButton),
+            ),
+          ))
+            action.tooltip,
+        ];
+      });
     },
   );
 
@@ -482,10 +518,8 @@ void main() {
       await tester.pump();
 
       final l10n = tester.element(find.byType(StartButton)).appLocalizations;
-      var fab = tester.widget<FloatingActionButton>(
-        find.byType(FloatingActionButton),
-      );
-      expect(fab.tooltip, l10n.start);
+      var tooltip = tester.widget<prism.Tooltip>(find.byType(prism.Tooltip));
+      expect(tooltip.message, l10n.start);
       final stoppedExclude = tester.widget<ExcludeSemantics>(
         find.ancestor(
           of: find.byType(RunTimeText),
@@ -497,10 +531,8 @@ void main() {
       container.read(runTimeProvider.notifier).value = 1000;
       await tester.pump();
 
-      fab = tester.widget<FloatingActionButton>(
-        find.byType(FloatingActionButton),
-      );
-      expect(fab.tooltip, l10n.stop);
+      tooltip = tester.widget<prism.Tooltip>(find.byType(prism.Tooltip));
+      expect(tooltip.message, l10n.stop);
       final runningExclude = tester.widget<ExcludeSemantics>(
         find.ancestor(
           of: find.byType(RunTimeText),

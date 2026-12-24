@@ -345,21 +345,23 @@ class _RulesViewState extends ConsumerState<RulesView>
                 ),
               ),
             Expanded(
-              child: _buildRulesContent(
-                context,
-                rules: rules,
-                addedRules: addedRules,
-                matchTarget: matchTarget,
-                onOpenAddedRule: profileRules == null || profile == null
-                    ? null
-                    : (rule) => BaseNavigator.push(
-                        context,
-                        profileRules.any((item) => item.id == rule.id)
-                            ? OverwriteView(profileId: profile.id)
-                            : const AddedRulesView(),
-                      ),
-                connected: connected,
-                busy: busy,
+              child: Builder(
+                builder: (context) => _buildRulesContent(
+                  context,
+                  rules: rules,
+                  addedRules: addedRules,
+                  matchTarget: matchTarget,
+                  onOpenAddedRule: profileRules == null || profile == null
+                      ? null
+                      : (rule) => BaseNavigator.push(
+                          context,
+                          profileRules.any((item) => item.id == rule.id)
+                              ? OverwriteView(profileId: profile.id)
+                              : const AddedRulesView(),
+                        ),
+                  connected: connected,
+                  busy: busy,
+                ),
               ),
             ),
           ],
@@ -409,7 +411,10 @@ class _RulesViewState extends ConsumerState<RulesView>
         child: SuperListView.separated(
           controller: _scrollController,
           physics: const NextClampingScrollPhysics(),
-          padding: EdgeInsets.only(bottom: 16 + BottomInsetScope.of(context)),
+          padding: EdgeInsets.only(
+            top: context.contentTopPadding,
+            bottom: 16 + context.bottomInset,
+          ),
           itemCount: rules.length,
           separatorBuilder: (_, _) => const Divider(height: 0),
           itemBuilder: (_, index) {
@@ -510,6 +515,10 @@ class _RuleItem extends ConsumerWidget {
         children: [
           if (provider != null)
             IconButton(
+              // Disabling the button that took the press rebuilds the kit's
+              // press surface while its states notify listeners; a fresh
+              // element for the pending state keeps that out of the build.
+              key: ValueKey(updating),
               tooltip: '${l10n.sync}: ${provider.name}',
               onPressed: updating ? null : () => onUpdate(provider),
               icon: updating

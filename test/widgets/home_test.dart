@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/application.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
@@ -12,6 +13,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 void main() {
   for (final initialWidth in [1000.0, 400.0]) {
@@ -26,7 +28,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         await tester.pumpWidget(_buildHome(Size(initialWidth, 800)));
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Symbols.construction));
+        await tester.tap(_navDestination(PageLabel.tools));
         await tester.pumpAndSettle();
 
         final context = tester.element(find.text('page-tools'));
@@ -69,10 +71,10 @@ void main() {
           );
           expect(completed, isFalse);
           if (width == 400) {
-            expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+            expect(find.byType(prism.NavigationDock).hitTestable(), findsNothing);
             expect(tester.getBottomRight(find.byType(Scaffold)).dy, 800);
           } else {
-            expect(find.byType(NavigationRail).hitTestable(), findsOneWidget);
+            expect(find.byType(prism.NavigationSidebar).hitTestable(), findsOneWidget);
             expect(tester.getTopLeft(find.byType(Scaffold)).dx, greaterThan(0));
           }
           expect(tester.takeException(), isNull);
@@ -82,7 +84,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('unsaved draft'), findsOneWidget);
         expect(tester.state(find.byType(TextField)), same(fieldState));
-        expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+        expect(find.byType(prism.NavigationDock).hitTestable(), findsNothing);
         final transitions = find.ancestor(
           of: find.byType(TextField),
           matching: find.byType(FadeTransition),
@@ -101,7 +103,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('page-tools'), findsOneWidget);
         expect(completed, isTrue);
-        expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+        expect(find.byType(prism.NavigationDock).hitTestable(), findsOneWidget);
 
         unawaited(
           navigator.push<void>(
@@ -111,11 +113,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(NavigationBar).hitTestable(), findsNothing);
+        expect(find.byType(prism.NavigationDock).hitTestable(), findsNothing);
         expect(tester.getBottomRight(find.byType(Scaffold)).dy, 800);
         await navigator.maybePop();
         await tester.pumpAndSettle();
-        expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+        expect(find.byType(prism.NavigationDock).hitTestable(), findsOneWidget);
       } finally {
         semantics.dispose();
       }
@@ -266,7 +268,7 @@ void main() {
 
     final pageView = find.byType(PageView);
     expect(tester.widget<PageView>(pageView).scrollDirection, Axis.horizontal);
-    final bar = find.byType(NavigationBar);
+    final bar = find.byType(prism.NavigationDock);
     final barElement = tester.element(bar);
     final barRect = tester.getRect(bar);
     final pageWidth = tester.getSize(pageView).width;
@@ -282,8 +284,8 @@ void main() {
 
     final context = tester.element(find.byType(HomePage));
     final container = ProviderScope.containerOf(context);
-    final navigationBar = tester.widget<NavigationBar>(
-      find.byType(NavigationBar),
+    final navigationBar = tester.widget<prism.NavigationDock>(
+      find.byType(prism.NavigationDock),
     );
 
     expect(container.read(currentPageLabelProvider), PageLabel.profiles);
@@ -296,10 +298,10 @@ void main() {
   ) async {
     await tester.pumpWidget(_buildMobileHome());
 
-    final bar = find.byType(NavigationBar);
+    final bar = find.byType(prism.NavigationDock);
     final barElement = tester.element(bar);
     final barRect = tester.getRect(bar);
-    await tester.tap(find.byIcon(Symbols.construction));
+    await tester.tap(_navDestination(PageLabel.tools));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(bar, findsOneWidget);
@@ -309,8 +311,8 @@ void main() {
 
     final context = tester.element(find.byType(HomePage));
     final container = ProviderScope.containerOf(context);
-    final navigationBar = tester.widget<NavigationBar>(
-      find.byType(NavigationBar),
+    final navigationBar = tester.widget<prism.NavigationDock>(
+      find.byType(prism.NavigationDock),
     );
 
     expect(container.read(currentPageLabelProvider), PageLabel.tools);
@@ -333,8 +335,8 @@ void main() {
     await tester.drag(pageView, Offset(-pageWidth * 0.8, 0));
     await tester.pumpAndSettle();
 
-    final navigationBar = tester.widget<NavigationBar>(
-      find.byType(NavigationBar),
+    final navigationBar = tester.widget<prism.NavigationDock>(
+      find.byType(prism.NavigationDock),
     );
     expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
     expect(navigationBar.selectedIndex, 0);
@@ -355,71 +357,62 @@ void main() {
   testWidgets(
     'mobile navigation animates icon fill between selected and unselected states',
     (tester) async {
-      await tester.pumpWidget(_buildMobileHome());
+      await tester.pumpWidget(_buildMobileHome(floatingNavigationBar: false));
 
-      final bar = find.byType(NavigationBar);
-      final initialHome = _resolveIconTheme(tester, bar, Symbols.home);
-      final initialFolder = _resolveIconTheme(tester, bar, Symbols.folder);
-      expect(initialHome.fill, 1.0);
-      expect(initialHome.opticalSize, 24);
-      expect(initialFolder.fill, 0.0);
-      expect(initialFolder.opticalSize, 24);
+      final bar = find.byType(prism.NavigationBar);
+      expect(_glyphFill(tester, bar, AppGlyphs.dashboard), 1.0);
+      expect(_glyphFill(tester, bar, AppGlyphs.profiles), 0.0);
+      expect(_glyphIconTheme(tester, bar, AppGlyphs.dashboard).size, 24);
+      expect(_glyphIconTheme(tester, bar, AppGlyphs.profiles).size, 24);
 
-      await tester.tap(
-        find.descendant(of: bar, matching: find.byIcon(Symbols.folder)),
-      );
+      await tester.tap(_navDestination(PageLabel.profiles));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      final midHome = _resolveIconTheme(tester, bar, Symbols.home);
-      final midFolder = _resolveIconTheme(tester, bar, Symbols.folder);
-      expect(midHome.fill, inExclusiveRange(0.0, 1.0));
-      expect(midFolder.fill, inExclusiveRange(0.0, 1.0));
+      expect(
+        _glyphFill(tester, bar, AppGlyphs.dashboard),
+        inExclusiveRange(0.0, 1.0),
+      );
+      expect(
+        _glyphFill(tester, bar, AppGlyphs.profiles),
+        inExclusiveRange(0.0, 1.0),
+      );
 
       await tester.pumpAndSettle();
 
-      final settledHome = _resolveIconTheme(tester, bar, Symbols.home);
-      final settledFolder = _resolveIconTheme(tester, bar, Symbols.folder);
-      expect(settledHome.fill, 0.0);
-      expect(settledFolder.fill, 1.0);
+      expect(_glyphFill(tester, bar, AppGlyphs.dashboard), 0.0);
+      expect(_glyphFill(tester, bar, AppGlyphs.profiles), 1.0);
     },
   );
 
   testWidgets(
-    'desktop navigation rail animates icon fill between selected and unselected states',
+    'desktop navigation rail moves its selection between destinations',
     (tester) async {
       await tester.pumpWidget(_buildHome(const Size(1000, 800)));
 
-      final rail = find.byType(NavigationRail);
-      final initialHome = _resolveIconTheme(tester, rail, Symbols.home);
-      final initialFolder = _resolveIconTheme(tester, rail, Symbols.folder);
-      expect(initialHome.fill, 1.0);
-      expect(initialHome.opticalSize, 24);
-      expect(initialFolder.fill, 0.0);
-      expect(initialFolder.opticalSize, 24);
+      final rail = find.byType(prism.NavigationSidebar);
+      expect(_glyphFill(tester, rail, AppGlyphs.dashboard), 1.0);
+      expect(_glyphFill(tester, rail, AppGlyphs.profiles), 0.0);
+      expect(_glyphIconTheme(tester, rail, AppGlyphs.dashboard).size, 24);
+      expect(_glyphIconTheme(tester, rail, AppGlyphs.profiles).size, 24);
+      expect(_railIndicatorHeight(tester, rail), 16.0);
 
-      await tester.tap(
-        find.descendant(of: rail, matching: find.byIcon(Symbols.folder)),
-      );
+      await tester.tap(_navDestination(PageLabel.profiles));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      final midHome = _resolveIconTheme(tester, rail, Symbols.home);
-      final midFolder = _resolveIconTheme(tester, rail, Symbols.folder);
-      expect(midHome.fill, inExclusiveRange(0.0, 1.0));
-      expect(midFolder.fill, inExclusiveRange(0.0, 1.0));
+      expect(_railIndicatorHeight(tester, rail), greaterThan(16.0));
 
       await tester.pumpAndSettle();
 
-      final settledHome = _resolveIconTheme(tester, rail, Symbols.home);
-      final settledFolder = _resolveIconTheme(tester, rail, Symbols.folder);
-      expect(settledHome.fill, 0.0);
-      expect(settledFolder.fill, 1.0);
+      expect(_glyphFill(tester, rail, AppGlyphs.dashboard), 0.0);
+      expect(_glyphFill(tester, rail, AppGlyphs.profiles), 1.0);
+      expect(_railIndicatorHeight(tester, rail), 16.0);
     },
   );
 
   testWidgets(
-    'navigation icon fill switches immediately when animations are disabled',
+    'navigation selection switches immediately when animations are disabled',
     (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
@@ -427,29 +420,47 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
 
-      await tester.pumpWidget(_buildMobileHome());
+      await tester.pumpWidget(_buildMobileHome(floatingNavigationBar: false));
 
-      final bar = find.byType(NavigationBar);
-      await tester.tap(
-        find.descendant(of: bar, matching: find.byIcon(Symbols.folder)),
-      );
+      final bar = find.byType(prism.NavigationBar);
+      expect(_barIndicatorOpacities(tester, bar), [1.0, 0.0, 0.0]);
+
+      await tester.tap(_navDestination(PageLabel.profiles));
       await tester.pump();
 
-      final home = _resolveIconTheme(tester, bar, Symbols.home);
-      final folder = _resolveIconTheme(tester, bar, Symbols.folder);
-      expect(home.fill, 0.0);
-      expect(folder.fill, 1.0);
+      expect(_barIndicatorOpacities(tester, bar), [0.0, 1.0, 0.0]);
     },
   );
 
   testWidgets(
-    'mobile navigation bar labels follow MD3 typography and styling',
+    'navigation selection animates in when animations are enabled',
     (tester) async {
-      await tester.pumpWidget(_buildMobileHome());
+      await tester.pumpWidget(_buildMobileHome(floatingNavigationBar: false));
 
-      final bar = find.byType(NavigationBar);
-      final mobileTheme = Theme.of(tester.element(bar));
-      final labelMedium = mobileTheme.textTheme.labelMedium!;
+      final bar = find.byType(prism.NavigationBar);
+      expect(_barIndicatorOpacities(tester, bar), [1.0, 0.0, 0.0]);
+
+      await tester.tap(_navDestination(PageLabel.profiles));
+      await tester.pump();
+
+      expect(_barIndicatorOpacities(tester, bar), [1.0, 0.0, 0.0]);
+      await tester.pumpAndSettle();
+      expect(_barIndicatorOpacities(tester, bar), [0.0, 1.0, 0.0]);
+    },
+  );
+
+  testWidgets(
+    'mobile navigation bar labels follow caption typography and styling',
+    (tester) async {
+      await tester.pumpWidget(_buildMobileHome(floatingNavigationBar: false));
+
+      final bar = find.byType(prism.NavigationBar);
+      final context = tester.element(bar);
+      final colorScheme = prism.Theme.of(context).colorScheme;
+      final labelStyle = prism.AppTextStyle.caption1.of(
+        context,
+        emphasized: true,
+      );
       final selectedBarText = tester.widget<Text>(
         find.descendant(
           of: bar,
@@ -459,53 +470,40 @@ void main() {
       final unselectedBarText = tester.widget<Text>(
         find.descendant(of: bar, matching: find.text(PageLabel.profiles.label)),
       );
-      expect(selectedBarText.style?.fontSize, labelMedium.fontSize);
-      expect(selectedBarText.style?.fontWeight, FontWeight.w600);
-      expect(selectedBarText.style?.color, mobileTheme.colorScheme.onSurface);
-      expect(selectedBarText.style?.overflow, TextOverflow.ellipsis);
-      expect(unselectedBarText.style?.fontSize, labelMedium.fontSize);
-      expect(unselectedBarText.style?.fontWeight, labelMedium.fontWeight);
       expect(
-        unselectedBarText.style?.color,
-        mobileTheme.colorScheme.onSurfaceVariant,
+        selectedBarText.style,
+        labelStyle.copyWith(color: colorScheme.onSurface),
       );
-      expect(unselectedBarText.style?.overflow, TextOverflow.ellipsis);
+      expect(selectedBarText.maxLines, 1);
+      expect(selectedBarText.overflow, TextOverflow.ellipsis);
+      expect(
+        unselectedBarText.style,
+        labelStyle.copyWith(color: colorScheme.onSurfaceVariant),
+      );
+      expect(unselectedBarText.maxLines, 1);
+      expect(unselectedBarText.overflow, TextOverflow.ellipsis);
     },
   );
 
   testWidgets(
-    'desktop navigation rail labels follow MD3 typography and styling',
+    'desktop navigation rail labels follow subheadline typography and styling',
     (tester) async {
       await tester.pumpWidget(_buildHome(const Size(1000, 800)));
 
-      final railFinder = find.byType(NavigationRail);
-      final rail = tester.widget<NavigationRail>(railFinder);
-      final desktopTheme = Theme.of(tester.element(railFinder));
-      final desktopLabelMedium = desktopTheme.textTheme.labelMedium!;
-      expect(rail.minExtendedWidth, isNull);
-      expect(
-        rail.selectedLabelTextStyle?.fontSize,
-        desktopLabelMedium.fontSize,
-      );
-      expect(rail.selectedLabelTextStyle?.fontWeight, FontWeight.w600);
-      expect(
-        rail.selectedLabelTextStyle?.color,
-        desktopTheme.colorScheme.onSurface,
-      );
-      expect(
-        rail.unselectedLabelTextStyle?.fontSize,
-        desktopLabelMedium.fontSize,
-      );
-      expect(
-        rail.unselectedLabelTextStyle?.fontWeight,
-        desktopLabelMedium.fontWeight,
-      );
-      expect(
-        rail.unselectedLabelTextStyle?.color,
-        desktopTheme.colorScheme.onSurfaceVariant,
-      );
+      final railFinder = find.byType(prism.NavigationSidebar);
+      final rail = tester.widget<prism.NavigationSidebar>(railFinder);
+      expect(rail.expanded, isFalse);
+      expect(rail.destinations, hasLength(4));
+      final context = tester.element(railFinder);
+      final colorScheme = prism.Theme.of(context).colorScheme;
+      final labelStyle = prism.AppTextStyle.subheadline
+          .of(context)
+          .copyWith(color: colorScheme.onSurface);
       for (final destination in rail.destinations) {
-        final labelText = destination.label as Text;
+        final labelText = tester.widget<Text>(
+          find.descendant(of: railFinder, matching: find.text(destination.label)),
+        );
+        expect(labelText.style, labelStyle);
         expect(labelText.maxLines, 1);
         expect(labelText.overflow, TextOverflow.ellipsis);
       }
@@ -513,27 +511,49 @@ void main() {
   );
 }
 
-IconThemeData _resolveIconTheme(
+Finder _glyphFinder(Finder containerFinder, Glyph glyph) => find.descendant(
+  of: containerFinder,
+  matching: find.byWidgetPredicate(
+    (widget) => widget is GlyphIcon && widget.glyph == glyph,
+  ),
+);
+
+double? _glyphFill(WidgetTester tester, Finder containerFinder, Glyph glyph) =>
+    tester.widget<GlyphIcon>(_glyphFinder(containerFinder, glyph)).fill;
+
+IconThemeData _glyphIconTheme(
   WidgetTester tester,
   Finder containerFinder,
-  IconData iconData,
-) {
-  final element = tester.element(
-    find.descendant(of: containerFinder, matching: find.byIcon(iconData)),
+  Glyph glyph,
+) => IconTheme.of(tester.element(_glyphFinder(containerFinder, glyph)));
+
+double _railIndicatorHeight(WidgetTester tester, Finder rail) => tester
+    .widget<Positioned>(
+      find.descendant(of: rail, matching: find.byType(Positioned)),
+    )
+    .height!;
+
+List<double> _barIndicatorOpacities(WidgetTester tester, Finder bar) => tester
+    .widgetList<Opacity>(
+      find.descendant(of: bar, matching: find.byType(Opacity)),
+    )
+    .map((opacity) => opacity.opacity)
+    .toList();
+
+Widget _buildMobileHome({bool floatingNavigationBar = true}) {
+  return _buildHome(
+    const Size(400, 800),
+    floatingNavigationBar: floatingNavigationBar,
   );
-  return IconTheme.of(element);
 }
 
-Widget _buildMobileHome() {
-  return _buildHome(const Size(400, 800));
-}
-
-Widget _buildHome(Size viewSize) {
+Widget _buildHome(Size viewSize, {bool floatingNavigationBar = true}) {
   final navigationItems = [
     _navigationItem(PageLabel.dashboard),
     _navigationItem(PageLabel.profiles),
     NavigationItem(
       icon: const Icon(Symbols.ballot),
+      glyph: AppGlyphs.connections,
       label: PageLabel.connections,
       modes: const [NavigationItemMode.desktop],
       builder: (_) => const Text('page-connections'),
@@ -546,6 +566,11 @@ Widget _buildHome(Size viewSize) {
       navigationItemsStateProvider.overrideWith(
         (_) => NavigationItemsState(value: navigationItems),
       ),
+      appSettingProvider.overrideWithBuild(
+        (_, _) => AppSettingProps(
+          floatingNavigationBar: floatingNavigationBar,
+        ),
+      ),
     ],
     child: Consumer(
       builder: (_, ref, _) => MaterialApp(
@@ -557,6 +582,7 @@ Widget _buildHome(Size viewSize) {
         ),
         localizationsDelegates: const [
           AppLocalizations.delegate,
+          AppUiLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.delegate.supportedLocales,
@@ -577,9 +603,34 @@ NavigationItem _navigationItem(PageLabel label) {
       PageLabel.tools => Symbols.construction,
       _ => Symbols.circle,
     }),
+    glyph: _glyphFor(label),
     label: label,
     builder: (_) => Center(child: Text('page-${label.name}')),
   );
+}
+
+Finder _navChrome() => find.byWidgetPredicate(
+  (widget) =>
+      widget is prism.NavigationDock ||
+      widget is prism.NavigationBar ||
+      widget is prism.NavigationSidebar,
+);
+
+Finder _navDestination(PageLabel label) => find.descendant(
+  of: _navChrome(),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is GlyphIcon && widget.glyph == _glyphFor(label),
+  ),
+);
+
+Glyph _glyphFor(PageLabel label) {
+  return switch (label) {
+    PageLabel.dashboard => AppGlyphs.dashboard,
+    PageLabel.profiles => AppGlyphs.profiles,
+    PageLabel.tools => AppGlyphs.tools,
+    PageLabel.connections => AppGlyphs.connections,
+    _ => AppGlyphs.dashboard,
+  };
 }
 
 class _TestApp extends StatelessWidget {

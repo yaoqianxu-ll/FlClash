@@ -1,5 +1,7 @@
+import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -9,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -102,8 +105,8 @@ void main() {
     _requestFocus(
       tester,
       find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.byIcon(Symbols.space_dashboard),
+        of: find.byType(prism.NavigationDock),
+        matching: find.text(PageLabel.dashboard.label),
       ),
     );
     await tester.pump();
@@ -146,17 +149,29 @@ NavigationItem _page(
 }) {
   return NavigationItem(
     icon: Icon(_iconFor(label)),
+    glyph: _glyphFor(label),
     label: label,
-    builder: (_) => Column(
-      children: [
-        Text('page:${label.name}'),
-        if (field) const TextField(autofocus: true),
-        if (slider)
-          const Slider(autofocus: true, value: 0.4, onChanged: _ignoreSlider),
-        TextButton(onPressed: _noop, child: Text('content:${label.name}')),
-      ],
+    builder: (_) => Material(
+      type: MaterialType.transparency,
+      child: Column(
+        children: [
+          Text('page:${label.name}'),
+          if (field) const TextField(autofocus: true),
+          if (slider)
+            const Slider(autofocus: true, value: 0.4, onChanged: _ignoreSlider),
+          TextButton(onPressed: _noop, child: Text('content:${label.name}')),
+        ],
+      ),
     ),
   );
+}
+
+Glyph _glyphFor(PageLabel label) {
+  return switch (label) {
+    PageLabel.dashboard => AppGlyphs.dashboard,
+    PageLabel.tools => AppGlyphs.tools,
+    _ => AppGlyphs.dashboard,
+  };
 }
 
 IconData _iconFor(PageLabel label) {
@@ -240,7 +255,7 @@ Future<_Harness> _pumpHome(
     ),
   );
   await tester.pumpAndSettle();
-  expect(find.byType(NavigationBar), findsOneWidget);
+  expect(find.byType(prism.NavigationDock), findsOneWidget);
   return harness;
 }
 
@@ -274,21 +289,31 @@ PageLabel? _focusedDestination() {
   if (ancestor != null) {
     return ancestor.label;
   }
-  NavDestinationAnchor? descendant;
+  String? label;
   void visit(Element element) {
-    if (descendant != null) {
+    if (label != null) {
       return;
     }
     final widget = element.widget;
-    if (widget is NavDestinationAnchor) {
-      descendant = widget;
+    final destinationLabel = switch (widget) {
+      NavDestinationAnchor() => widget.label.label,
+      Semantics() => widget.properties.label,
+      _ => null,
+    };
+    if (destinationLabel != null) {
+      label = destinationLabel;
       return;
     }
     element.visitChildren(visit);
   }
 
   context.visitChildElements(visit);
-  return descendant?.label;
+  for (final pageLabel in PageLabel.values) {
+    if (pageLabel.label == label) {
+      return pageLabel;
+    }
+  }
+  return null;
 }
 
 void _noop() {}

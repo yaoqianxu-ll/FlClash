@@ -51,7 +51,7 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
     await File(path).safeDelete();
   }
 
-  Widget _buildContent(List<Script> scripts) {
+  Widget _buildContent(BuildContext context, List<Script> scripts) {
     final appLocalizations = context.appLocalizations;
     return NullStatusSwitcher(
       isEmpty: scripts.isEmpty,
@@ -62,7 +62,7 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
       child: PrismReorderableListView(
         padding: EdgeInsets.fromLTRB(
           16,
-          16,
+          (FloatingBarScope.of(context) ?? 0) + appBarContentGap,
           16,
           16 + MediaQuery.viewPaddingOf(context).bottom,
         ),
@@ -339,7 +339,7 @@ class _ScriptsViewState extends ConsumerState<ScriptsView> {
             ),
           ),
         ],
-        body: _buildContent(scripts),
+        body: Builder(builder: (context) => _buildContent(context, scripts)),
         title: appLocalizations.script,
       ),
     );

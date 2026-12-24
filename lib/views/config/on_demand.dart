@@ -405,36 +405,52 @@ class _OnDemandViewState extends ConsumerState<OnDemandView>
                 return false;
               },
         child: Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              if (system.isIOS)
+          body: Builder(
+            builder: (context) => CustomScrollView(
+              slivers: [
                 SliverPadding(
-                  padding: sectionPagePadding.copyWith(bottom: 0),
-                  sliver: SliverToBoxAdapter(
-                    child: generateSection(
-                      items: [
-                        ListItem.toggle(
-                          title: Text(appLocalizations.alwaysOn),
-                          subtitle: Text(appLocalizations.alwaysOnDesc),
-                          value: ref.watch(alwaysOnProvider),
-                          onChanged: (value) {
-                            ref.read(alwaysOnProvider.notifier).value = value;
-                          },
+                  padding: EdgeInsets.only(
+                    top: (FloatingBarScope.of(context) ?? 0) + appBarContentGap,
+                  ),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      if (system.isIOS)
+                        SliverPadding(
+                          padding: sectionPagePadding.copyWith(bottom: 0),
+                          sliver: SliverToBoxAdapter(
+                            child: generateSection(
+                              items: [
+                                ListItem.toggle(
+                                  title: Text(appLocalizations.alwaysOn),
+                                  subtitle: Text(appLocalizations.alwaysOnDesc),
+                                  value: ref.watch(alwaysOnProvider),
+                                  onChanged: (value) {
+                                    ref.read(alwaysOnProvider.notifier).value =
+                                        value;
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
+                      SliverPadding(
+                        padding: sectionPagePadding.copyWith(bottom: 0),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildPrerequisites(),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: sectionPagePadding.copyWith(bottom: 0),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildExcludeSsidsHeader(),
+                        ),
+                      ),
+                      _buildExcludeSsidsList(excludeSSIDs, selectedItems),
+                    ],
                   ),
                 ),
-              SliverPadding(
-                padding: sectionPagePadding.copyWith(bottom: 0),
-                sliver: SliverToBoxAdapter(child: _buildPrerequisites()),
-              ),
-              SliverPadding(
-                padding: sectionPagePadding.copyWith(bottom: 0),
-                sliver: SliverToBoxAdapter(child: _buildExcludeSsidsHeader()),
-              ),
-              _buildExcludeSsidsList(excludeSSIDs, selectedItems),
-            ],
+              ],
+            ),
           ),
           title: context.appLocalizations.onDemand,
         ),

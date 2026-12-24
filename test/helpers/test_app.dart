@@ -35,6 +35,7 @@ class TestApp extends StatelessWidget {
       locale: locale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
+        AppUiLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.delegate.supportedLocales,
@@ -43,9 +44,11 @@ class TestApp extends StatelessWidget {
         if (setTheme) {
           globalState.theme = CommonTheme.of(context, 1);
         }
-        // ignore: deprecated_member_use
-        return MaterialUiCompatibilityBridge(
-          child: IconTheme(data: Theme.of(context).iconTheme, child: child!),
+        return PrismPageScope(
+          // ignore: deprecated_member_use
+          child: MaterialUiCompatibilityBridge(
+            child: IconTheme(data: Theme.of(context).iconTheme, child: child!),
+          ),
         );
       },
       home: homeBuilder(child),

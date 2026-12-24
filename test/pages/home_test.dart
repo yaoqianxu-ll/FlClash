@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/app_ports.dart';
+import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/app_manager.dart';
@@ -10,6 +11,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -17,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../helpers/test_app.dart';
 
@@ -139,7 +142,7 @@ void main() {
           scrollable: find.byType(Scrollable).last,
         );
         final bottomBar = initialWidth == 400
-            ? tester.element(find.byType(NavigationBar))
+            ? tester.element(find.byType(prism.NavigationDock))
             : null;
         final bottomBarRect = bottomBar == null
             ? null
@@ -174,10 +177,10 @@ void main() {
             same(generalElement),
           );
           if (width == 400) {
-            expect(find.byType(NavigationBar), findsNothing);
+            expect(find.byType(prism.NavigationDock), findsNothing);
             expect(tester.getRect(find.byType(GeneralView)).bottom, 1000);
           } else {
-            expect(find.byType(NavigationRail).hitTestable(), findsOneWidget);
+            expect(find.byType(prism.NavigationSidebar).hitTestable(), findsOneWidget);
             expect(
               tester.getRect(find.byType(GeneralView)).left,
               greaterThan(0),
@@ -188,13 +191,13 @@ void main() {
         await navigator.maybePop();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
-        final returningBar = find.byType(NavigationBar, skipOffstage: false);
+        final returningBar = find.byType(prism.NavigationDock, skipOffstage: false);
         expect(returningBar, findsOneWidget);
         expect(tester.getRect(returningBar).bottom, 1000);
         expect(tester.getSize(returningBar).height, 80);
         await tester.pumpAndSettle();
         expect(find.byType(GeneralView), findsNothing);
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(prism.NavigationDock), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
@@ -215,11 +218,15 @@ void main() {
             value: [
               NavigationItem(
                 icon: const Icon(Symbols.space_dashboard),
+
+                glyph: AppGlyphs.dashboard,
                 label: PageLabel.dashboard,
                 builder: (_) => const SizedBox.shrink(),
               ),
               NavigationItem(
                 icon: const Icon(Symbols.construction),
+
+                glyph: AppGlyphs.tools,
                 label: PageLabel.tools,
                 builder: (_) => const SizedBox.shrink(),
               ),
@@ -241,16 +248,16 @@ void main() {
 
     expect(globalState.navigatorKey.currentContext, isNotNull);
     expect(container.read(viewSizeProvider), const Size(1200, 800));
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(prism.NavigationDock), findsNothing);
 
     await tester.pump();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(prism.NavigationSidebar), findsOneWidget);
+    expect(find.byType(prism.NavigationDock), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 150));
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(prism.NavigationDock), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -269,6 +276,8 @@ void main() {
               value: [
                 NavigationItem(
                   icon: const Icon(Symbols.space_dashboard),
+
+                  glyph: AppGlyphs.dashboard,
                   label: PageLabel.dashboard,
                   builder: (_) => const _StatefulContent(
                     key: GlobalObjectKey(PageLabel.dashboard),
@@ -276,6 +285,8 @@ void main() {
                 ),
                 NavigationItem(
                   icon: const Icon(Symbols.construction),
+
+                  glyph: AppGlyphs.tools,
                   label: PageLabel.tools,
                   builder: (_) => const SizedBox.shrink(),
                 ),
@@ -315,8 +326,8 @@ void main() {
       await tester.tap(find.text('count: 0'));
       await tester.pump();
       expect(find.text('count: 1'), findsOneWidget);
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(prism.NavigationSidebar), findsOneWidget);
+      expect(find.byType(prism.NavigationDock), findsNothing);
 
       for (var width = 1180.0; width >= 500; width -= 20) {
         tester.view.physicalSize = Size(width, 800);
@@ -326,13 +337,13 @@ void main() {
       }
 
       expect(find.text('count: 1'), findsOneWidget);
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(prism.NavigationSidebar), findsOneWidget);
+      expect(find.byType(prism.NavigationDock), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 150));
       expect(tester.takeException(), isNull);
 
       final outgoingTools = find.descendant(
-        of: find.byType(NavigationRail),
+        of: find.byType(prism.NavigationSidebar),
         matching: find.byIcon(Symbols.construction),
       );
       await tester.tap(outgoingTools, warnIfMissed: false);
@@ -340,20 +351,20 @@ void main() {
       expect(container.read(currentPageLabelProvider), PageLabel.dashboard);
 
       await tester.pump(const Duration(milliseconds: 301));
-      expect(find.byType(NavigationRail), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(prism.NavigationSidebar), findsNothing);
+      expect(find.byType(prism.NavigationDock), findsOneWidget);
 
       tester.view.physicalSize = const Size(1200, 800);
       container.read(viewSizeProvider.notifier).value = const Size(1200, 800);
       await tester.pump();
 
       expect(find.text('count: 1'), findsOneWidget);
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(prism.NavigationSidebar), findsOneWidget);
+      expect(find.byType(prism.NavigationDock), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 301));
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(prism.NavigationSidebar), findsOneWidget);
+      expect(find.byType(prism.NavigationDock), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -373,6 +384,8 @@ void main() {
               value: [
                 NavigationItem(
                   icon: const Icon(Symbols.space_dashboard),
+
+                  glyph: AppGlyphs.dashboard,
                   label: PageLabel.dashboard,
                   builder: (_) => const ToolsView(
                     key: GlobalObjectKey(PageLabel.dashboard),
@@ -380,6 +393,8 @@ void main() {
                 ),
                 NavigationItem(
                   icon: const Icon(Symbols.construction),
+
+                  glyph: AppGlyphs.tools,
                   label: PageLabel.tools,
                   builder: (_) => const SizedBox.shrink(),
                 ),
@@ -424,11 +439,15 @@ void main() {
               value: [
                 NavigationItem(
                   icon: const Icon(Symbols.space_dashboard),
+
+                  glyph: AppGlyphs.dashboard,
                   label: PageLabel.dashboard,
                   builder: (_) => const SizedBox.shrink(),
                 ),
                 NavigationItem(
                   icon: const Icon(Symbols.article),
+
+                  glyph: AppGlyphs.logs,
                   label: PageLabel.logs,
                   modes: const [
                     NavigationItemMode.desktop,
@@ -438,6 +457,8 @@ void main() {
                 ),
                 NavigationItem(
                   icon: const Icon(Symbols.link),
+
+                  glyph: AppGlyphs.connections,
                   label: PageLabel.connections,
                   modes: const [
                     NavigationItemMode.desktop,
@@ -447,6 +468,8 @@ void main() {
                 ),
                 NavigationItem(
                   icon: const Icon(Symbols.construction),
+
+                  glyph: AppGlyphs.tools,
                   label: PageLabel.tools,
                   builder: (_) =>
                       const ToolsView(key: GlobalObjectKey(PageLabel.tools)),
@@ -469,7 +492,7 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(ToolsView), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(prism.NavigationDock), findsOneWidget);
 
       for (var width = 520.0; width <= 1200; width += 20) {
         tester.view.physicalSize = Size(width, 800);
@@ -480,7 +503,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 301));
       expect(tester.takeException(), isNull);
       expect(find.byType(ToolsView), findsOneWidget);
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(prism.NavigationSidebar), findsOneWidget);
       expect(container.read(currentPageLabelProvider), PageLabel.tools);
 
       for (var width = 1180.0; width >= 500; width -= 20) {
@@ -612,6 +635,8 @@ void main() {
               value: [
                 NavigationItem(
                   icon: const Icon(Symbols.space_dashboard),
+
+                  glyph: AppGlyphs.dashboard,
                   label: PageLabel.dashboard,
                   builder: (_) => Align(
                     alignment: Alignment.topLeft,
@@ -623,6 +648,8 @@ void main() {
                 ),
                 NavigationItem(
                   icon: const Icon(Symbols.article),
+
+                  glyph: AppGlyphs.logs,
                   label: PageLabel.proxies,
                   builder: (_) => Align(
                     alignment: Alignment.topLeft,
@@ -648,11 +675,12 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(prism.NavigationSidebar), findsOneWidget);
 
       bool focusInRail() {
         final context = FocusManager.instance.primaryFocus?.context;
-        return context?.findAncestorWidgetOfExactType<NavigationRail>() != null;
+        return context?.findAncestorWidgetOfExactType<prism.NavigationSidebar>() !=
+            null;
       }
 
       IconData? focusedRailIcon() {
@@ -690,7 +718,7 @@ void main() {
       await tester.pump();
 
       expect(container.read(currentPageLabelProvider), PageLabel.proxies);
-      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      final rail = tester.widget<prism.NavigationSidebar>(find.byType(prism.NavigationSidebar));
       expect(rail.selectedIndex, 1);
       expect(focusedRailIcon(), Symbols.article);
 
@@ -744,21 +772,29 @@ void main() {
             value: [
               NavigationItem(
                 icon: const Icon(Symbols.space_dashboard),
+
+                glyph: AppGlyphs.dashboard,
                 label: PageLabel.dashboard,
                 builder: (_) => page('dashboard'),
               ),
               NavigationItem(
                 icon: const Icon(Symbols.folder),
+
+                glyph: AppGlyphs.profiles,
                 label: PageLabel.profiles,
                 builder: (_) => page('profiles'),
               ),
               NavigationItem(
                 icon: const Icon(Symbols.construction),
+
+                glyph: AppGlyphs.tools,
                 label: PageLabel.tools,
                 builder: (_) => page('tools'),
               ),
               NavigationItem(
                 icon: const Icon(Symbols.article),
+
+                glyph: AppGlyphs.logs,
                 label: PageLabel.logs,
                 builder: (_) => page('logs'),
               ),
@@ -778,10 +814,10 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(prism.NavigationDock), findsOneWidget);
 
-    NavigationBar navBar() =>
-        tester.widget<NavigationBar>(find.byType(NavigationBar));
+    prism.NavigationDock navBar() =>
+        tester.widget<prism.NavigationDock>(find.byType(prism.NavigationDock));
 
     await tester.tap(find.byIcon(Symbols.construction));
     await tester.pumpAndSettle();
@@ -791,7 +827,8 @@ void main() {
 
     bool focusInNav() {
       final context = FocusManager.instance.primaryFocus?.context;
-      return context?.findAncestorWidgetOfExactType<NavigationBar>() != null;
+      return context?.findAncestorWidgetOfExactType<prism.NavigationDock>() !=
+            null;
     }
 
     for (var i = 0; i < 20 && !focusInNav(); i++) {
@@ -847,6 +884,8 @@ void main() {
             value: [
               NavigationItem(
                 icon: const Icon(Symbols.space_dashboard),
+
+                glyph: AppGlyphs.dashboard,
                 label: PageLabel.dashboard,
                 builder: (_) => CommonScaffold(
                   title: 'Search page',
@@ -860,6 +899,8 @@ void main() {
               ),
               NavigationItem(
                 icon: const Icon(Symbols.construction),
+
+                glyph: AppGlyphs.tools,
                 label: PageLabel.tools,
                 builder: (_) => const SizedBox.shrink(),
               ),
@@ -911,6 +952,8 @@ void main() {
             value: [
               NavigationItem(
                 icon: const Icon(Symbols.space_dashboard),
+
+                glyph: AppGlyphs.dashboard,
                 label: PageLabel.dashboard,
                 builder: (_) => _NestedSearchLauncher(
                   onSearch: (value) {
@@ -920,6 +963,8 @@ void main() {
               ),
               NavigationItem(
                 icon: const Icon(Symbols.construction),
+
+                glyph: AppGlyphs.tools,
                 label: PageLabel.tools,
                 builder: (_) => const SizedBox.shrink(),
               ),
@@ -947,7 +992,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'needle');
     expect(query, 'needle');
 
-    final navigationRail = find.byType(NavigationRail);
+    final navigationRail = find.byType(prism.NavigationSidebar);
     await tester.tap(
       find.descendant(
         of: navigationRail,
@@ -997,11 +1042,15 @@ void main() {
               value: [
                 NavigationItem(
                   icon: const Icon(Symbols.space_dashboard),
+
+                  glyph: AppGlyphs.dashboard,
                   label: PageLabel.dashboard,
                   builder: (_) => pageContent('dashboard'),
                 ),
                 NavigationItem(
                   icon: const Icon(Symbols.folder),
+
+                  glyph: AppGlyphs.profiles,
                   label: PageLabel.profiles,
                   builder: (_) => pageContent('profiles'),
                 ),
@@ -1021,10 +1070,10 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(prism.NavigationSidebar), findsOneWidget);
 
       Finder railIcon(IconData icon) => find.descendant(
-        of: find.byType(NavigationRail),
+        of: find.byType(prism.NavigationSidebar),
         matching: find.byIcon(icon),
       );
 
@@ -1038,7 +1087,8 @@ void main() {
 
       bool focusInRail() {
         final context = FocusManager.instance.primaryFocus?.context;
-        return context?.findAncestorWidgetOfExactType<NavigationRail>() != null;
+        return context?.findAncestorWidgetOfExactType<prism.NavigationSidebar>() !=
+            null;
       }
 
       for (var i = 0; i < 40 && !focusInRail(); i++) {

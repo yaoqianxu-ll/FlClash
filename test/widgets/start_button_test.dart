@@ -3,21 +3,27 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/widgets/start_button.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/test_app.dart';
 
+// The prism surface holds the 22pt glyph in 20pt of padding.
+const _collapsedWidth = 20 + 22 + 20;
+const _buttonHeight = 14 + 22 + 14;
+
 void main() {
   testWidgets('RunTimeText formats long runtimes in days', (tester) async {
-    const colorScheme = ColorScheme.light(
-      primary: Color(0xFF6750A4),
-      onPrimaryContainer: Color(0xFF21005D),
+    final colorScheme = prism.ColorScheme.fromSeed(
+      seedColor: const Color(0xFF6750A4),
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(colorScheme: colorScheme),
-        home: const RunTimeText(timeStamp: 100 * 60 * 60 * 1000),
+        home: prism.Theme(
+          data: prism.ThemeData(colorScheme: colorScheme),
+          child: const RunTimeText(timeStamp: 100 * 60 * 60 * 1000),
+        ),
       ),
     );
 
@@ -28,20 +34,21 @@ void main() {
       ),
     );
     expect(text.data, '4d 04:00:00');
-    expect(text.style?.color, colorScheme.onPrimaryContainer);
+    expect(text.style?.color, colorScheme.onPrimary);
   });
 
   testWidgets('RunTimeText formats multi-day runtimes below 100 hours', (
     tester,
   ) async {
-    const colorScheme = ColorScheme.light(
-      primary: Color(0xFF6750A4),
-      onPrimaryContainer: Color(0xFF21005D),
+    final colorScheme = prism.ColorScheme.fromSeed(
+      seedColor: const Color(0xFF6750A4),
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(colorScheme: colorScheme),
-        home: const RunTimeText(timeStamp: 99 * 60 * 60 * 1000),
+        home: prism.Theme(
+          data: prism.ThemeData(colorScheme: colorScheme),
+          child: const RunTimeText(timeStamp: 99 * 60 * 60 * 1000),
+        ),
       ),
     );
 
@@ -53,7 +60,7 @@ void main() {
     );
 
     expect(text.data, '4d 03:00:00');
-    expect(text.style?.color, colorScheme.onPrimaryContainer);
+    expect(text.style?.color, colorScheme.onPrimary);
   });
 
   testWidgets('StartButton animates its width when runtime reaches one day', (
@@ -84,8 +91,8 @@ void main() {
     );
     await tester.pump();
 
-    final button = find.byType(FloatingActionButton);
-    expect(tester.getSize(button).height, 56);
+    final button = find.byType(prism.PressSurface);
+    expect(tester.getSize(button).height, _buttonHeight);
     final hourlyWidth = tester.getSize(button).width;
 
     container.read(runTimeProvider.notifier).value = 24 * 60 * 60 * 1000;
@@ -98,6 +105,7 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(tester.getSize(button).width, greaterThan(animatedWidth));
+    expect(tester.getSize(button).height, _buttonHeight);
   });
 
   testWidgets('StartButton resets its text after the close animation', (
@@ -132,7 +140,7 @@ void main() {
     );
     await tester.pump();
 
-    final button = find.byType(FloatingActionButton);
+    final button = find.byType(prism.PressSurface);
     String runTimeText() {
       final text = tester.widget<Text>(
         find.descendant(
@@ -143,10 +151,7 @@ void main() {
       return text.data ?? text.textSpan!.toPlainText();
     }
 
-    final expandedTextWidth = tester
-        .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-        .constraints
-        ?.maxWidth;
+    final expandedTextWidth = tester.getSize(find.byType(RunTimeText)).width;
     final expandedButtonWidth = tester.getSize(button).width;
     expect(runTimeText(), '4d 04:02:03');
 
@@ -157,25 +162,19 @@ void main() {
 
     expect(
       tester.getSize(button).width,
-      inExclusiveRange(56, expandedButtonWidth),
+      inExclusiveRange(_collapsedWidth, expandedButtonWidth),
     );
-    expect(
-      tester
-          .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-          .constraints
-          ?.maxWidth,
-      expandedTextWidth,
-    );
+    expect(tester.getSize(find.byType(RunTimeText)).width, expandedTextWidth);
     expect(runTimeText(), '4d 04:02:03');
 
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(tester.getSize(button).width, 56);
+    expect(tester.getSize(button).width, greaterThan(_collapsedWidth));
     expect(runTimeText(), '4d 04:02:03');
 
     await tester.pumpAndSettle();
 
-    expect(tester.getSize(button).width, 56);
+    expect(tester.getSize(button).width, _collapsedWidth);
     expect(runTimeText(), '00:00:00');
   });
 
@@ -209,7 +208,7 @@ void main() {
 
     final action =
         container.read(setupActionProvider.notifier) as _RecordingSetupAction;
-    final button = find.byType(FloatingActionButton);
+    final button = find.byType(prism.PressSurface);
 
     await tester.tap(button);
     expect(action.requests, [false]);

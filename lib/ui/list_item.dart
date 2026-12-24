@@ -288,7 +288,7 @@ class ListItem<T> extends StatelessWidget {
 
   Future<void> _editInput(BuildContext context, _InputAction input) async {
     final value = await showFloatingDialog<String>(
-      context: Navigator.of(context, rootNavigator: true).context,
+      context: context,
       child: InputDialog(
         title: input.title,
         value: input.value,

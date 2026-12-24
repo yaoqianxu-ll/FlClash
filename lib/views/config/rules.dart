@@ -100,68 +100,70 @@ class _AddedRulesViewState extends ConsumerState<AddedRulesView> {
                   ),
                 ]
               : const [],
-          body: NullStatusSwitcher(
-            isEmpty: rules.isEmpty,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.rule),
-              illustration: Illustration.search,
-            ),
-            child: PrismReorderableListView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                16 + MediaQuery.viewPaddingOf(context).bottom,
+          body: Builder(
+            builder: (context) => NullStatusSwitcher(
+              isEmpty: rules.isEmpty,
+              nullStatus: NullStatus(
+                label: appLocalizations.nullTip(appLocalizations.rule),
+                illustration: Illustration.search,
               ),
-              itemBuilder: (context, index) {
-                final rule = rules[index];
-                final position = ItemPosition.get(index, rules.length);
-                return ReorderDragStartListener(
-                  key: ObjectKey(rule),
-                  index: index,
-                  child: ItemPositionProvider(
-                    position: position,
-                    child: RuleItem(
-                      hasMatch: true,
-                      isEditing: selectedRules.isNotEmpty,
-                      rule: rule,
-                      isSelected: selectedRules.contains(rule.id),
-                      onSelected: () {
-                        _handleSelected(rule.id);
-                      },
-                      onEdit: (Rule rule) {
-                        _handleAddOrUpdate(rule);
-                      },
+              child: PrismReorderableListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  (FloatingBarScope.of(context) ?? 0) + appBarContentGap,
+                  16,
+                  16 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                itemBuilder: (context, index) {
+                  final rule = rules[index];
+                  final position = ItemPosition.get(index, rules.length);
+                  return ReorderDragStartListener(
+                    key: ObjectKey(rule),
+                    index: index,
+                    child: ItemPositionProvider(
+                      position: position,
+                      child: RuleItem(
+                        hasMatch: true,
+                        isEditing: selectedRules.isNotEmpty,
+                        rule: rule,
+                        isSelected: selectedRules.contains(rule.id),
+                        onSelected: () {
+                          _handleSelected(rule.id);
+                        },
+                        onEdit: (Rule rule) {
+                          _handleAddOrUpdate(rule);
+                        },
+                      ),
                     ),
-                  ),
-                );
-              },
-              proxyDecorator: (child, index, animation) {
-                final rule = rules[index];
-                final position = ItemPosition.get(index, rules.length);
-                return commonProxyDecorator(
-                  ItemPositionProvider(
-                    position: position,
-                    child: RuleItem(
-                      hasMatch: true,
-                      isEditing: selectedRules.isNotEmpty,
-                      rule: rule,
-                      isSelected: selectedRules.contains(rule.id),
-                      onSelected: () {
-                        _handleSelected(rule.id);
-                      },
-                      onEdit: (Rule rule) {
-                        _handleAddOrUpdate(rule);
-                      },
+                  );
+                },
+                proxyDecorator: (child, index, animation) {
+                  final rule = rules[index];
+                  final position = ItemPosition.get(index, rules.length);
+                  return commonProxyDecorator(
+                    ItemPositionProvider(
+                      position: position,
+                      child: RuleItem(
+                        hasMatch: true,
+                        isEditing: selectedRules.isNotEmpty,
+                        rule: rule,
+                        isSelected: selectedRules.contains(rule.id),
+                        onSelected: () {
+                          _handleSelected(rule.id);
+                        },
+                        onEdit: (Rule rule) {
+                          _handleAddOrUpdate(rule);
+                        },
+                      ),
                     ),
-                  ),
-                  index,
-                  animation,
-                );
-              },
-              itemExtent: ruleItemHeight,
-              itemCount: rules.length,
-              onReorderItem: ref.read(globalRulesProvider.notifier).order,
+                    index,
+                    animation,
+                  );
+                },
+                itemExtent: ruleItemHeight,
+                itemCount: rules.length,
+                onReorderItem: ref.read(globalRulesProvider.notifier).order,
+              ),
             ),
           ),
         ),

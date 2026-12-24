@@ -138,7 +138,7 @@ void main() {
     await pumpView(tester, ssids: ['Home', 'Office']);
     expect(_deleteAction, findsNothing);
 
-    await tester.tap(find.byType(CommonCheckBox).first);
+    await tester.tap(find.byType(prism.Checkbox).first);
     await tester.pumpAndSettle();
 
     expect(_deleteAction, findsOneWidget);
@@ -150,7 +150,7 @@ void main() {
     tester,
   ) async {
     await pumpView(tester, ssids: ['Home', 'Office']);
-    await tester.tap(find.byType(CommonCheckBox).first);
+    await tester.tap(find.byType(prism.Checkbox).first);
     await tester.pumpAndSettle();
 
     await tester.tap(_selectAllAction);
@@ -166,7 +166,7 @@ void main() {
     tester,
   ) async {
     await pumpView(tester, ssids: ['Home', 'Office']);
-    await tester.tap(find.byType(CommonCheckBox).first);
+    await tester.tap(find.byType(prism.Checkbox).first);
     await tester.pumpAndSettle();
 
     await tester.tap(_deleteAction);
@@ -266,7 +266,7 @@ void main() {
     await pumpView(tester, isAndroid: true);
     final batteryItem = find.ancestor(
       of: find.text('Ignore battery optimization'),
-      matching: find.byType(DecorationListItem),
+      matching: find.byType(prism.DecorationListItem),
     );
 
     await tester.tap(
@@ -291,7 +291,7 @@ void main() {
     await pumpView(tester, isAndroid: true, batteryIgnored: true);
     final batteryItem = find.ancestor(
       of: find.text('Ignore battery optimization'),
-      matching: find.byType(DecorationListItem),
+      matching: find.byType(prism.DecorationListItem),
     );
 
     await tester.tap(
@@ -332,7 +332,7 @@ void main() {
     final button = find
         .ancestor(
           of: find.text(appLocalizations.tapToAuthorize),
-          matching: find.byType(FilledButton),
+          matching: find.byType(prism.FilledButton),
         )
         .first;
 
@@ -343,7 +343,10 @@ void main() {
     expect(
       tester.getRect(button).right,
       closeTo(
-        tester.getRect(find.byType(DecorationListItem).first).right - 16,
+        tester.getRect(find.byType(prism.DecorationListItem).first).right -
+            prism.ListInsets.of(
+              tester.element(find.byType(prism.DecorationListItem).first),
+            ).trailing,
         1,
       ),
     );

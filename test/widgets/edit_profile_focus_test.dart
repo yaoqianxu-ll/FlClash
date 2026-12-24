@@ -7,8 +7,8 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/profiles/edit.dart';
-import 'package:fl_clash/widgets/pop_scope.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,9 +114,17 @@ Future<FocusNode> pumpEditProfile(
   return outsideFocus;
 }
 
-bool _isFabFocused() {
+bool _isBarActionFocused() {
   final context = FocusManager.instance.primaryFocus?.context;
-  return context?.findAncestorWidgetOfExactType<FloatingActionButton>() != null;
+  return context?.findAncestorWidgetOfExactType<prism.AppBarActionButton>() !=
+      null;
+}
+
+bool _isSaveFocused() {
+  final context = FocusManager.instance.primaryFocus?.context;
+  final action = context
+      ?.findAncestorWidgetOfExactType<prism.AppBarActionButton>();
+  return action?.data.tooltip == currentAppLocalizations.save;
 }
 
 bool _isTextFieldFocused() {
@@ -126,7 +134,7 @@ bool _isTextFieldFocused() {
 
 bool _isSwitchFocused() {
   final context = FocusManager.instance.primaryFocus?.context;
-  return context?.findAncestorWidgetOfExactType<Switch>() != null;
+  return context?.findAncestorWidgetOfExactType<prism.Switch>() != null;
 }
 
 void main() {
@@ -143,7 +151,7 @@ void main() {
     } catch (_) {}
   });
 
-  testWidgets('tabbing into the edit page focuses the Save FAB first', (
+  testWidgets('tabbing into the edit page reaches Save before the form', (
     tester,
   ) async {
     final outsideFocus = await pumpEditProfile(tester);
@@ -151,8 +159,11 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
+    expect(_isBarActionFocused(), isTrue);
 
-    expect(_isFabFocused(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(_isSaveFocused(), isTrue);
   });
 
   testWidgets('allows predictive pop before the profile file changes', (
@@ -160,20 +171,27 @@ void main() {
   ) async {
     await pumpEditProfile(tester);
 
-    expect(
-      tester.widget<CommonPopScope>(find.byType(CommonPopScope)).canPop,
-      isTrue,
+    final popScope = tester.widget<PopScope>(
+      find.descendant(
+        of: find.byType(prism.PopGuard),
+        matching: find.byWidgetPredicate((widget) => widget is PopScope),
+      ),
     );
+    expect(popScope.canPop, isTrue);
   });
 
-  testWidgets('tabbing reaches every form control after the Save FAB', (
+  testWidgets('tabbing reaches every form control after the Save action', (
     tester,
   ) async {
     await pumpEditProfile(tester);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(_isFabFocused(), isTrue);
+    expect(_isBarActionFocused(), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(_isSaveFocused(), isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();

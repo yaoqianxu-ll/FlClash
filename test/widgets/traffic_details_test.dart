@@ -5,19 +5,23 @@ import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/core.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/widgets/traffic_details.dart';
 import 'package:fl_clash/views/dashboard/widgets/traffic_usage.dart';
 import 'package:fl_clash/widgets/donut_chart.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/test_app.dart';
 
 class _Core extends Mock implements CoreHandlerInterface {}
+
+Finder _glyph(Glyph glyph) => find.byWidgetPredicate(
+  (widget) => widget is GlyphIcon && widget.glyph == glyph,
+);
 
 const _sample = [
   NodeTraffic(name: 'Alpha', provider: 'One', up: 600, down: 100),
@@ -41,7 +45,7 @@ void main() {
     when(() => core.getNodeTraffic()).thenAnswer((_) async => _sample);
     await _pumpCard(tester, core);
     verifyNever(() => core.getNodeTraffic());
-    await tester.tap(find.byIcon(Symbols.info));
+    await tester.tap(_glyph(AppGlyphs.info));
     await tester.pumpAndSettle();
     expect(_values(tester), [700, 200, 100]);
     expect(tester.widget<DonutChart>(_chart()).data, hasLength(8));
@@ -84,19 +88,19 @@ void main() {
         ],
       );
       await _pumpCard(tester, core);
-      await tester.tap(find.byIcon(Symbols.info));
+      await tester.tap(_glyph(AppGlyphs.info));
       await tester.pumpAndSettle();
       expect(_values(tester), [if (proxyValue > 0) proxyValue, 10]);
       expect(tester.widget<DonutChart>(_chart()).data.last.dashed, isTrue);
       expect(find.text('Direct'), findsOneWidget);
       expect(find.text('Other'), findsNothing);
-      await tester.tap(find.byIcon(Symbols.visibility));
+      await tester.tap(_glyph(AppGlyphs.eye));
       await tester.pumpAndSettle();
       expect(_values(tester), [if (proxyValue > 0) proxyValue]);
       expect(find.text('Direct'), findsOneWidget);
       expect(find.textContaining('NaN'), findsNothing);
       if (proxyValue > 0) expect(find.text('100.0%'), findsOneWidget);
-      await tester.tap(find.byIcon(Symbols.visibility_off));
+      await tester.tap(_glyph(AppGlyphs.eyeOff));
       await tester.pumpAndSettle();
       expect(_values(tester), [if (proxyValue > 0) proxyValue, 10]);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -108,19 +112,26 @@ void main() {
   ) async {
     final core = _Core();
     var nodes = _sample;
-    when(() => core.getNodeTraffic()).thenAnswer((_) async => nodes);
+    var reads = 0;
+    when(() => core.getNodeTraffic()).thenAnswer((_) async {
+      reads++;
+      return nodes;
+    });
     await _pumpCard(tester, core);
     await tester.tap(find.text('Traffic usage'));
     await tester.pumpAndSettle();
     await tester.tap(_dialogText('Upload'));
     await tester.pumpAndSettle();
+    final readsBefore = reads;
     nodes = [const NodeTraffic(name: 'Replacement', up: 200, down: 300)];
     await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(_values(tester), [200]);
     expect(find.text('Replacement'), findsOneWidget);
     expect(find.text('Alpha'), findsNothing);
-    verify(() => core.getNodeTraffic()).called(2);
+    expect(reads, readsBefore + 1);
+    await tester.pumpAndSettle();
+    expect(reads, readsBefore + 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -155,7 +166,7 @@ void main() {
       ],
     );
     await _pumpCard(tester, core);
-    await tester.tap(find.byIcon(Symbols.info));
+    await tester.tap(_glyph(AppGlyphs.info));
     await tester.pumpAndSettle();
     expect(_values(tester), [100]);
     expect(find.text('Other'), findsOneWidget);
@@ -169,7 +180,7 @@ void main() {
     final request = Completer<List<NodeTraffic>>();
     when(() => core.getNodeTraffic()).thenAnswer((_) => request.future);
     await _pumpCard(tester, core);
-    await tester.tap(find.byIcon(Symbols.info));
+    await tester.tap(_glyph(AppGlyphs.info));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(TrafficDetails), findsOneWidget);
@@ -195,7 +206,7 @@ void main() {
       return request.future;
     });
     await _pumpCard(tester, core);
-    await tester.tap(find.byIcon(Symbols.info));
+    await tester.tap(_glyph(AppGlyphs.info));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -235,7 +246,7 @@ void main() {
         ],
       );
       await _pumpCard(tester, core, width: width, textScale: 1.5);
-      await tester.tap(find.byIcon(Symbols.info));
+      await tester.tap(_glyph(AppGlyphs.info));
       await tester.pumpAndSettle();
       expect(_values(tester), hasLength(7));
       expect(find.text('Other'), findsOneWidget);

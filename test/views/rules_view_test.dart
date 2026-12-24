@@ -9,7 +9,9 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/rules/rules.dart';
 import 'package:fl_clash/views/rules/query.dart';
 import 'package:fl_clash/views/config/rules.dart';
+import 'package:fl_clash/views/networking/prism_record.dart';
 import 'package:fl_clash/views/profiles/overwrite/overwrite.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart' as app;
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +90,10 @@ void main() {
     profileRules = [];
   });
 
+  app.AppBarSearchState searchStateOf(WidgetTester tester) => tester
+      .widget<app.Scaffold>(find.byType(app.Scaffold))
+      .searchState!;
+
   Future<void> pumpView(WidgetTester tester, {double width = 800}) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
@@ -128,7 +134,7 @@ void main() {
     await tester.tap(_tooltip('Query rules'));
     await tester.pumpAndSettle();
     expect(find.byType(RuleQueryDialog), findsOneWidget);
-    await tester.enterText(find.byType(prism.TextFormField).first, 'example.com');
+    await tester.enterText(find.byType(TextFormField).first, 'example.com');
     await tester.tap(find.text('Query'));
     await tester.pumpAndSettle();
     verify(() => core.queryRule(params)).called(1);
@@ -158,10 +164,7 @@ void main() {
     await pumpView(tester, width: 360);
     expect(find.text('Added rules', findRichText: true), findsNWidgets(2));
     expect(tester.takeException(), isNull);
-    tester
-        .widget<CommonScaffold>(find.byType(CommonScaffold))
-        .searchState!
-        .onSearch('example.com');
+    searchStateOf(tester).onSearch('example.com');
     await tester.pumpAndSettle();
     expect(find.text('Added rules', findRichText: true), findsOneWidget);
     expect(find.text('#2'), findsOneWidget);
@@ -274,7 +277,7 @@ void main() {
       await pumpView(tester, width: 360);
       await tester.tap(_tooltip('Sync: ads').first);
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
+      expect(find.byType(CommonCircleLoading), findsNWidgets(2));
       for (final button in tester.widgetList<prism.IconButton>(
         find.byWidgetPredicate(
           (widget) => widget is prism.IconButton && widget.tooltip == 'Sync: ads',
@@ -291,7 +294,7 @@ void main() {
       verify(() => core.updateExternalProvider('ads')).called(1);
       verify(() => core.getRules()).called(2);
       expect(container.read(providersProvider).single.count, 25);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(CommonCircleLoading), findsNothing);
       await tester.tap(find.text('RuleSet(ads)', findRichText: true));
       await tester.pumpAndSettle();
       expect(find.text('25 rules'), findsOneWidget);
@@ -312,7 +315,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('download failed'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(CommonCircleLoading), findsNothing);
     expect(
       tester
           .widget<prism.IconButton>(
@@ -386,24 +389,23 @@ void main() {
     );
     final statistics = tester.getRect(find.text('Hits 12 · Misses 0'));
     final toggle = tester.getRect(find.byType(prism.Switch));
-    expect(statistics.right, closeTo(toggle.right, 0.01));
-    expect(statistics.bottom, lessThan(toggle.top));
+    expect(
+      statistics.right,
+      closeTo(tester.getRect(find.byType(PrismRecordHeader)).right, 0.01),
+    );
+    expect(statistics.right, lessThan(toggle.left));
+    expect(statistics.overlaps(toggle), isFalse);
     for (final query in ['direct', 'domain', 'EXAMPLE']) {
-      tester
-          .widget<CommonScaffold>(find.byType(CommonScaffold))
-          .searchState!
-          .onSearch(query);
+      searchStateOf(tester).onSearch(query);
       await tester.pump(const Duration(milliseconds: 400));
       expect(
         find.text('Domain(example.com)', findRichText: true),
         findsOneWidget,
       );
     }
-    final search = tester
-        .widget<CommonScaffold>(find.byType(CommonScaffold))
-        .searchState!;
-    search.onRegexChange!(true);
-    search.onSearch('[');
+    await tester.tap(_tooltip('Regex search'));
+    await tester.pump();
+    searchStateOf(tester).onSearch('[');
     await tester.pumpAndSettle();
     expect(find.text('Domain(example.com)', findRichText: true), findsNothing);
     expect(tester.takeException(), isNull);
@@ -422,13 +424,13 @@ void main() {
       await tester.pump();
       expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).value, isFalse);
       expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).onChanged, isNotNull);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(CommonCircleLoading), findsNothing);
       verifyNever(() => core.setRuleDisabled(any()));
       await tester.tap(find.byType(prism.Switch));
       await tester.pump();
       await tester.tap(find.byType(prism.Switch));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(CommonCircleLoading), findsNothing);
       verify(() => core.setRuleDisabled(rule.toDisabledParams(true))).called(1);
       when(
         () => core.getRules(),
@@ -496,7 +498,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(find.textContaining('rule failure'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CommonCircleLoading), findsNothing);
     expect(tester.widget<prism.Switch>(find.byType(prism.Switch)).onChanged, isNotNull);
     await closeView(tester);
   });
@@ -546,7 +548,7 @@ void main() {
     when(() => core.getRules()).thenAnswer((_) => response.future);
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CommonCircleLoading), findsNothing);
     expect(
       tester.getTopLeft(find.text('Domain(example.com)', findRichText: true)),
       position,
@@ -593,11 +595,11 @@ void main() {
     await pumpView(tester);
     expect(find.textContaining('load failure'), findsOneWidget);
     when(() => core.getRules()).thenAnswer((_) async => []);
-    expect(find.byTooltip('Sync'), findsNothing);
+    expect(_tooltip('Sync'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.textContaining('load failure'), findsNothing);
-    expect(find.byType(NullStatus), findsOneWidget);
+    expect(find.byType(prism.NullStatus), findsOneWidget);
     await closeView(tester);
   });
 
@@ -611,7 +613,7 @@ void main() {
       ],
     );
     await pumpView(tester);
-    expect(find.byTooltip('Filter'), findsNothing);
+    expect(_tooltip('Filter'), findsNothing);
     expect(find.text('2 rules'), findsNothing);
     expect(
       find.text('Domain(example.com)', findRichText: true),

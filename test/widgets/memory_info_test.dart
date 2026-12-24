@@ -127,7 +127,9 @@ void main() {
         if (!closeBeforeCompletion) {
           expect(
             tester
-                .widget<TextButton>(find.widgetWithText(prism.TextButton, 'Clean up'))
+                .widget<prism.TextButton>(
+                  find.widgetWithText(prism.TextButton, 'Clean up'),
+                )
                 .onPressed,
             isNotNull,
           );

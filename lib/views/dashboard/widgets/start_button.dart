@@ -110,35 +110,49 @@ class _StartButtonState extends ConsumerState<StartButton>
     final fill = suspend ? colorScheme.outline : colorScheme.primary;
     final ink = suspend ? colorScheme.surface : colorScheme.onPrimary;
     return RepaintBoundary(
-      child: PressSurface(
-        fill: fill,
-        shape: AppShape.all(AppCorner.full),
-        inkColor: ink,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        onPressed: () => ref.read(commonActionProvider.notifier).toggleRunning(),
-        child: Semantics(
-          button: true,
-          label: isStart ? appLocalizations.stop : appLocalizations.start,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (_, _) => GlyphIcon(
-                  suspend
-                      ? AppGlyphs.wifiOff
-                      : AppGlyphs.playPause(_controller.value),
-                  size: 22,
-                  color: ink,
-                  fill: 1,
+      child: Tooltip(
+        message: isStart ? appLocalizations.stop : appLocalizations.start,
+        child: PressSurface(
+          fill: fill,
+          shape: AppShape.all(AppCorner.full),
+          inkColor: ink,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          onPressed: () =>
+              ref.read(commonActionProvider.notifier).toggleRunning(),
+          child: Semantics(
+            button: true,
+            label: isStart ? appLocalizations.stop : appLocalizations.start,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedBuilder(
+                  animation: _controller,
+                  builder: (_, _) => GlyphIcon(
+                    suspend
+                        ? AppGlyphs.wifiOff
+                        : AppGlyphs.playPause(_controller.value),
+                    size: 22,
+                    color: ink,
+                    fill: 1,
+                  ),
                 ),
-              ),
-              AnimatedSize(
-                duration: context.motionDuration(_morphDuration),
-                curve: Easing.standardDecelerate,
-                alignment: Alignment.centerLeft,
-                child: isStart
-                    ? Padding(
+                AnimatedBuilder(
+                  animation: _controller,
+                  builder: (_, child) => ClipRect(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: _controller.value,
+                      heightFactor: 1,
+                      child: child,
+                    ),
+                  ),
+                  child: ExcludeSemantics(
+                    excluding: !isStart,
+                    child: AnimatedSize(
+                      duration: context.motionDuration(_morphDuration),
+                      curve: Easing.standardDecelerate,
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
                         padding: const EdgeInsets.only(left: 10),
                         child: suspend
                             ? Text(
@@ -149,10 +163,12 @@ class _StartButtonState extends ConsumerState<StartButton>
                                 ).copyWith(color: ink),
                               )
                             : RunTimeText(timeStamp: _displayRunTime),
-                      )
-                    : const SizedBox(height: 24),
-              ),
-            ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

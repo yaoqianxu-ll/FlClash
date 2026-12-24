@@ -1,14 +1,16 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/theme.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
-import 'package:fl_clash/widgets/widgets.dart';
+import 'package:fl_clash/widgets/widgets.dart' hide ListItem;
 import 'package:flutter/gestures.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,7 +69,37 @@ Future<ProviderContainer> pumpProfiles(
 }
 
 void main() {
-  testWidgets('arrow right from a profile card focuses its more button', (
+  int? focusedCardId() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null ||
+        context.findAncestorWidgetOfExactType<prism.Card>() == null) {
+      return null;
+    }
+    final items = find
+        .descendant(
+          of: find.byElementPredicate((element) => element == context),
+          matching: find.byType(ListItem),
+        )
+        .evaluate();
+    if (items.isEmpty) {
+      return null;
+    }
+    final key = (items.first.widget as ListItem).key;
+    return key is ValueKey<String> ? int.tryParse(key.value) : null;
+  }
+
+  Future<void> focusCard(WidgetTester tester, int id) async {
+    for (var tab = 0; tab < 60; tab++) {
+      if (focusedCardId() == id) {
+        return;
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    fail('Profile card $id was not reachable');
+  }
+
+  testWidgets('the context menu key opens the focused profile card menu', (
     tester,
   ) async {
     final profiles = [
@@ -77,64 +109,37 @@ void main() {
     ];
     await pumpProfiles(tester, profiles: profiles);
 
-    final cards = find
-        .byType(OutlinedButton)
-        .evaluate()
-        .map((element) => element.widget)
-        .toList();
+    for (final profile in profiles) {
+      await focusCard(tester, profile.id);
 
-    Future<void> focusCard(int index) async {
-      for (var tab = 0; tab < 50; tab++) {
-        final context = FocusManager.instance.primaryFocus?.context;
-        final focusedCard = context
-            ?.findAncestorWidgetOfExactType<OutlinedButton>();
-        final focusedAction = context
-            ?.findAncestorWidgetOfExactType<IconButton>();
-        if (focusedAction == null && identical(focusedCard, cards[index])) {
-          return;
-        }
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-      }
-      fail('Profile card $index was not reachable');
-    }
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      await tester.pumpAndSettle();
 
-    for (var profileIndex = 0; profileIndex < profiles.length; profileIndex++) {
-      await focusCard(profileIndex);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
-
-      final context = FocusManager.instance.primaryFocus?.context;
-      expect(context?.findAncestorWidgetOfExactType<IconButton>(), isNotNull);
+      expect(find.text(currentAppLocalizations.edit), findsOneWidget);
       expect(
-        context?.findAncestorWidgetOfExactType<ListItem>()?.key,
-        Key(profiles[profileIndex].id.toString()),
+        find.text(currentAppLocalizations.sync),
+        profile.type == ProfileType.url ? findsOneWidget : findsNothing,
       );
+
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
     }
   });
 
   testWidgets('subscription menu item opens the usage dialog', (tester) async {
-    await pumpProfiles(tester, profiles: [urlProfile('url')]);
+    final profile = urlProfile('url');
+    await pumpProfiles(tester, profiles: [profile]);
 
-    final profileItem = find.ancestor(
-      of: find.text('url'),
-      matching: find.byType(ListItem),
-    );
-    await tester.tap(
-      find.descendant(
-        of: profileItem,
-        matching: find.byIcon(Symbols.more_vert),
-      ),
-    );
+    await focusCard(tester, profile.id);
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(currentAppLocalizations.more).last);
+    await tester.tap(find.text(currentAppLocalizations.more));
     await tester.pumpAndSettle();
     await tester.tap(find.text(currentAppLocalizations.subscriptionInfo));
     await tester.pumpAndSettle();
 
-    expect(find.byType(CommonDialog), findsOneWidget);
+    expect(find.byType(prism.AlertDialog), findsOneWidget);
     expect(find.byType(SubscriptionInfoDetailView), findsOneWidget);
     expect(find.text(currentAppLocalizations.subscriptionInfo), findsOneWidget);
   });
