@@ -87,7 +87,11 @@ void main() {
     );
     expect(
       mobile.builders[TargetPlatform.iOS],
-      same(const PageTransitionsTheme().builders[TargetPlatform.iOS]!),
+      same(commonSharedXPageTransitions),
+    );
+    expect(
+      desktop.builders[TargetPlatform.iOS],
+      same(commonDesktopFadePageTransitions),
     );
   });
 

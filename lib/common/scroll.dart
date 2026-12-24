@@ -25,10 +25,10 @@ class BaseScrollBehavior extends MaterialScrollBehavior {
       case TargetPlatform.linux:
       case TargetPlatform.macOS:
       case TargetPlatform.windows:
+      case TargetPlatform.iOS:
         return true;
       case TargetPlatform.android:
       case TargetPlatform.fuchsia:
-      case TargetPlatform.iOS:
         return false;
     }
   }

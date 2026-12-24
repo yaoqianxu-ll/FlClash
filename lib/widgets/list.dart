@@ -383,8 +383,7 @@ class ListItem<T> extends ConsumerWidget {
               final predictiveBack =
                   supportPredictiveBack &&
                   ref.read(themeSettingProvider).predictiveBack;
-              if (platform == TargetPlatform.iOS ||
-                  platform == TargetPlatform.android && predictiveBack) {
+              if (platform == TargetPlatform.android && predictiveBack) {
                 final res = await showExtend(
                   context,
                   props: ExtendProps(

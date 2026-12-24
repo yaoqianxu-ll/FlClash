@@ -71,8 +71,7 @@ PageTransitionsTheme buildPageTransitionsTheme({
       TargetPlatform.windows: pageTransitions,
       TargetPlatform.linux: pageTransitions,
       TargetPlatform.macOS: pageTransitions,
-      TargetPlatform.iOS:
-          const PageTransitionsTheme().builders[TargetPlatform.iOS]!,
+      TargetPlatform.iOS: pageTransitions,
     },
   );
 }
