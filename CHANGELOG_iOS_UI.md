@@ -24,10 +24,65 @@ New files: `lib/views/dashboard/prism_cards.dart`,
 `lib/views/config/config_dialog_kit.dart`,
 `lib/views/networking/prism_record.dart`.
 
-Verification: `flutter analyze lib` → 1 issue, the pre-existing `l10n.dart`
-deprecation info (0 errors, 0 warnings). `flutter analyze test` → clean
-(the test files compile; the widget tests that assert material internals were
-not edited).
+### 0.1 What the port had lost — restored
+
+The 248 tests that broke on the port were mostly asserting Material internals
+(find a material `Switch`, `Symbols.*` icon, `CommonDialog`…) and were updated
+to the prism reality (prism `Switch`, `GlyphIcon(AppGlyphs.*)`, prism
+`AlertDialog`, `prism.ListRow`/`ListTile`, `prism.TonalButton`,
+`ContextMenuRegion`, `PopGuard`, `Tooltip`…). Assertions were kept; none were
+weakened or deleted. Underneath them the port had also lost behaviour, which is
+restored in the code:
+
+- `DashboardCard` reads `CardPressOverride` again, so `SuperGrid`'s edit-mode
+  Enter / hold-move and the edit-layer back handling work (prism `Card` does not
+  honour the override on its own).
+- `plugins/prism_ui/lib/sidebar.dart`: the expand toggle is no longer a focus
+  stop (`focusable: false`), so arrow-down walks the destinations again.
+- `lib/views/logs.dart`: the page now supplies a prism `PageActivityScope`
+  (the kit's `BackLayerScope` reads the kit's own scope), so deactivating the
+  page closes the search layer.
+- `lib/views/networking/zerotier.dart` / `easytier.dart`: peer latency colour
+  via `getDelayColor` again; the network header glyph is `AppGlyphs.connections`
+  and the leaf node `AppGlyphs.nodeGroup` (they were both `nodeGroup`).
+- `lib/views/networking/tailscale.dart`: ping failure goes through the status
+  manager again (`prismShowError`), not the material snakbar.
+- `lib/views/dashboard/dashboard.dart`: the grid keeps its 16dp side margin
+  (`EdgeInsets.fromLTRB(16, contentTopPadding, 16, …)`), i.e. the 480 breakpoint
+  still gives 12 columns at a 480-logical-pixel viewport.
+- `lib/views/dashboard/widgets/quick_options.dart`: the options sheet body
+  carries `prism.MeasureScope`.
+- config screens all wrap in `PrismPageScope` (they were the only ported pages
+  without it — `MeasureScope.of` asserts in debug, would null-crash in release).
+- `lib/views/profiles/overwrite/{custom/custom,standard}.dart` read the prism
+  `ProfileIdProvider` (`lib/ui/profile_id.dart`) — the legacy one was null so
+  custom content threw on mount.
+- `lib/views/tools.dart` subtitles restored (`generalDesc`, `themeDesc`,
+  `backupAndRestoreDesc`, `hotkeyManagementDesc`, `loopbackDesc`,
+  `accessControlDesc`, `advancedConfigDesc`).
+- `lib/common/ui_localizations.dart`: the delegate's `load` is synchronous (no
+  empty frame after every page pump); `lib/ui/list_item.dart::_editInput` passes
+  the row's own context to `showFloatingDialog`; `test/helpers/test_app.dart`
+  registers `AppUiLocalizations.delegate` and wraps in `PrismPageScope`, so
+  prism dialogs at any navigator level find their scopes in tests.
+- `lib/views/connection/{connections,requests}.dart` keep a `mui.Material`
+  ancestor for the shared tracker rows (they are still `material_ui`), and the
+  requests auto-scroll action got its `selectedGlyph` back.
+- `lib/views/profiles/**` and `lib/views/networking/**` sheets/pages that build a
+  prism `Scaffold` now sit in a `PrismPageScope` (name list editor, name add
+  picker, add-profile sheet, URL form dialog).
+- `lib/views/logs.dart` hid prisms `PageActivityScope` in favour of the fork's
+  (two classes of the same name) so the page's activity matches the shell.
+
+### 0.2 Verification
+
+- `flutter analyze lib test` → 0 errors (warnings are unused imports left in
+  tests).
+- `flutter test`: **2,727 pass, 3 fail** — the 3 that also failed at the
+  checkpoint before this port (§5): `test/widgets/list_test.dart` "iOS list items
+  use the themed page route" and two in `test/views/application_setting_test.dart`
+  (theme page assertions).
+- iOS build: see §6.
 
 ## 1. What official 0.9.7 turned out to be
 
@@ -214,7 +269,7 @@ theme page. For the same reason there are two schemes from one seed:
 `genPrismColorScheme` (prism roles, what the kit paints with) and
 `genColorScheme` (Material roles, still used by the screens below).
 
-### 4.3 Screens that are still the 0.8.98/Material UI
+### 4.3 Screens that are still the 0.8.98/Material UI *(closed by §0)*
 
 These are the biggest visible gap to 0.9.7. They were **not** ported, because
 each depends on official's Concord provider/model layer:
@@ -259,7 +314,7 @@ page builds its two switches (sidebar blur, filled prefix icons) with
 files import the kit selectively (`hide AppShape, AppCorner, BuildContextExtension,
 ColorExtension, NumExt, IconButtonData`).
 
-### 4.7 Navigation shell not yet prism
+### 4.7 Navigation shell not yet prism *(closed by §0)*
 
 `lib/pages/home.dart` and the sidebar/navigation rail in
 `lib/manager/app_manager.dart` are still the fork's (Material icons,
